@@ -22,7 +22,7 @@ vibeplay new star-catch && cd star-catch
 vibeplay run                  # 开窗口玩
 vibeplay web                  # dist/star-catch.html：一个文件，浏览器里就能玩，能发给别人
 vibeplay pack                 # dist/star-catch.vp：拷进 TF 卡的 games 或「游戏」目录
-vibeplay pair 192.168.1.23    # 和掌机配对（设置 → 系统里打开开发者模式和控制台）
+vibeplay pair 192.168.1.23    # 和掌机配对（设置 → 系统里打开控制台）
 vibeplay push --watch         # 推到掌机上直接开，一改就再推
 ```
 
@@ -89,8 +89,11 @@ vibeplay run --headless --frames 300 --input s.txt   # 印出每一个音调
 
 ## 装到掌机上
 
-- **Wi‑Fi**：掌机上进设置 → 系统，打开开发者模式，重启。再打开控制台，屏上有地址和 6 位口令。
+- **Wi‑Fi**：掌机上进设置 → 系统，打开控制台，屏上有地址和 6 位口令。
   `vibeplay pair <地址>` 输口令。掌机出厂时控制台关着。口令每次开机都换，重启后再配一次。
+  每推一次，掌机屏上列出游戏和它要的权限（比如上网）。按 A 装，按 B 不装。
+  用 `--watch` 时再打开开发者模式（设置 → 系统，重启生效）：这时只在新游戏或多要权限时问，一改就直接换上。
+  开发者模式也把调试工具开给局域网，用完关掉。1.0.17 以前的系统，推游戏都要开发者模式。
   以后 `vibeplay push` 打包、推过去、直接打开。同一个游戏再推直接换，存档留着。新游戏掌机上问一次，要人按 A。
 - **TF 卡**：`vibeplay pack` 出的 `.vp` 拷进卡上的 `games` 目录（叫「游戏」也行）。插上掌机开机就安装。
 - **集市**：`vibeplay login` 登录一次（在浏览器里登 GitHub）。以后 `vibeplay publish` 查游戏、不开窗口跑 600 帧、截三张图、上传，马上上架，别人的掌机就能装。

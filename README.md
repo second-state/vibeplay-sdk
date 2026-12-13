@@ -22,7 +22,7 @@ vibeplay new star-catch && cd star-catch
 vibeplay run                  # play in a window
 vibeplay web                  # dist/star-catch.html: one file that plays in a browser and that you can send to anyone
 vibeplay pack                 # dist/star-catch.vp: copy it into the games folder on a TF card
-vibeplay pair 192.168.1.23    # pair with the handheld (turn on Developer mode and Console in Settings → System)
+vibeplay pair 192.168.1.23    # pair with the handheld (turn on Console in Settings → System)
 vibeplay push --watch         # send it to the handheld and open it; send again after each change
 ```
 
@@ -92,8 +92,11 @@ The screen, sound and button code is the same code that runs on the handheld. Wh
 
 ## Putting games on the handheld
 
-- **Wi-Fi**: on the handheld, open Settings → System. Turn on Developer mode and restart. Then turn on Console: the screen shows an address and a 6-digit code.
+- **Wi-Fi**: on the handheld, open Settings → System and turn on Console. The screen shows an address and a 6-digit code.
   Run `vibeplay pair <address>` and type the code. The Console is off when the handheld leaves the box. The code changes each time the handheld starts, so pair again after a restart.
+  Each time you push, the handheld shows the game and what it asks for, such as the internet. Push A to install, or B to skip.
+  With `--watch`, turn on Developer mode too (Settings → System, then restart): the handheld then asks only for a new game or one that asks for more, so each change goes in without a button.
+  Developer mode also opens debugging tools to your network, so turn it off when you finish. Systems before 1.0.17 need Developer mode for any push.
   After that, `vibeplay push` packs the game, sends it and opens it. Push the same game again and the handheld swaps it in and keeps the saves. For a new game, the handheld asks once, and a person must press A.
 - **TF card**: copy the `.vp` file from `vibeplay pack` into the `games` folder on the card (a folder named `游戏` also works). Put the card in and turn the handheld on to install it.
 - **Market**: run `vibeplay login` once (you sign in with GitHub in a browser). Then `vibeplay publish` checks the game, runs it for 600 frames without a window, takes three screenshots and uploads it. It is in the Market at once, and other handhelds can install it.
