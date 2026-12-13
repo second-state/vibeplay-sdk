@@ -96,7 +96,7 @@ The screen, sound and button code is the same code that runs on the handheld. Wh
   Run `vibeplay pair <address>` and type the code. The Console is off when the handheld leaves the box. The code changes each time the handheld starts, so pair again after a restart.
   Each time you push, the handheld asks on its screen. Push A to install, or B to skip.
   With `--watch`, turn on Developer mode too (Settings → System, then restart): the handheld then asks only for a new game, or one that replaces a game from the Market, so each change goes in without a button.
-  Developer mode also opens debugging tools to your network, so turn it off when you finish. Systems before 1.0.17 need Developer mode for any push.
+  Developer mode also opens debugging tools to your network, so turn it off when you finish.
   After that, `vibeplay push` packs the game, sends it and opens it. Push the same game again and the handheld swaps it in and keeps the saves. For a new game, the handheld asks once, and a person must press A.
 - **TF card**: copy the `.vp` file from `vibeplay pack` into the `games` folder on the card (a folder named `游戏` also works). Put the card in and turn the handheld on to install it.
 - **Market**: run `vibeplay login` once (you sign in with GitHub in a browser). Then `vibeplay publish` checks the game, runs it for 600 frames without a window, takes three screenshots and uploads it. It is in the Market at once, and other handhelds can install it.
@@ -106,7 +106,7 @@ The screen, sound and button code is the same code that runs on the handheld. Wh
 - **Wi-Fi on the handheld**: type the password with the D-pad in Settings.
 
 A `.vp` file is a tar.gz with `app.toml`, `bin/<name>.wasm`, `bin/<name>.cwasm` (built for the handheld) and `assets/`.
-For push and the TF card, `pack` also builds the `.cwasm` on your computer, for older systems. Current systems do not use a `.cwasm` from a package: the handheld builds its own from the `.wasm`. So old games do not need packing again.
+For push and the TF card, `pack` also builds the `.cwasm` on your computer. The handheld does not use a `.cwasm` from a package: it builds its own from the `.wasm`. So old games do not need packing again.
 A Market package has no `.cwasm`: the handheld builds it from the `.wasm`.
 
 ## What it is built on
