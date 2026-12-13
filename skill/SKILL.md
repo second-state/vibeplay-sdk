@@ -160,6 +160,8 @@ vibeplay pair 192.168.1.23 && vibeplay push # 推到掌机上直接开（掌机�
   清单 `title` 写英文名，`title_zh` 写中文名。测试里用 `vibeplay::full::native::set_lang(Lang::Zh)` 换（只换这个线程）。
 - **时间**：`vibeplay::now()`，见「做小 app」。
 - **存档**：`vibeplay::save("best", 字节)`、`vibeplay::load("best")`、`vibeplay::erase`。存在掌机上这个游戏自己的地方，浏览器里存在本机。
+  `vibeplay::list()` 回所有档的名字（排好序），存了好几份（比如每一关一份、`slot-1`、`slot-2`）时用。
+- **跟着游戏的文件**：`vibeplay::asset("levels.txt")` 读游戏目录 `assets/` 下的文件，只读，没有子目录。关卡、对话这种数据放这里，不用写进代码。打包、网页版、`run`、`shot` 都带着它。
 - **日志**：`vibeplay::log("…")`，`vibeplay run` 印在终端里。
 
 ## 骨架
