@@ -1,4 +1,4 @@
-//! 和掌机说话：配对、推游戏。走局域网的 HTTP，到掌机上 QingOS 的控制台（只在开发者模式下开）。
+//! 和掌机说话：配对、推游戏。走局域网的 HTTP，到掌机上 QingOS 的控制台（设置 → 系统里打开）。
 //!
 //! ```text
 //! GET  /api/apps/push     头 x-qing-code: <口令>   → 200 {"device": 名字, "apps": [名字…]}
@@ -6,7 +6,8 @@
 //!                  → 200 {"name": 名字, "state": "updated" | "installed" | "declined" | "timeout"}
 //! ```
 //!
-//! 同名的游戏直接换掉（存档留着）再打开。新游戏掌机上问一次「装不装」，问的时候这个请求等着。
+//! 掌机上问「装不装」，问的时候这个请求等着。不在开发者模式时每次都问；开发者模式下只在新游戏、换集市装的或预装的时问，
+//! 同名的直接换掉（存档留着）再打开。
 //! 口令存在 ~/.config/vibeplay/device.json：只在这台开发机上，不进仓库。
 
 use crate::{pack, pick};
@@ -61,7 +62,7 @@ fn hello(d: &Device) -> Result<(u16, serde_json::Value)> {
 fn explain(status: u16, host: &str) -> anyhow::Error {
     match status {
         401 => anyhow::anyhow!(pick(format!("口令不对：看掌机屏幕上的口令（设置 → 系统），再 vibeplay pair {host}"), format!("The code is wrong. Read the code on the handheld screen (Settings → System), then run vibeplay pair {host} again."))),
-        404 => anyhow::anyhow!(pick("掌机没开开发者模式：在掌机的设置 → 系统里打开，重启后再试", "Developer mode is off on the handheld. Turn it on in Settings → System, restart the handheld, then try again.")),
+        404 => anyhow::anyhow!(pick("掌机的系统较旧，要开发者模式才收：先升级系统；或者在设置 → 系统里打开开发者模式，重启后再试", "The system on the handheld is older and needs developer mode. Update the system, or turn on developer mode in Settings → System and restart.")),
         413 => anyhow::anyhow!(pick("包太大了，掌机不收", "The package is too large. The handheld does not accept it.")),
         s => anyhow::anyhow!(pick(format!("掌机回了 {s}"), format!("The handheld replied {s}"))),
     }
@@ -107,7 +108,8 @@ pub fn pair(host: &str, code: Option<&str>) -> Result<()> {
 fn push_once(dir: &Path, d: &Device) -> Result<()> {
     let (bytes, g) = pack::pack(dir, Some(pack::DEVICE_TARGET))?;
     println!("{}", pick(format!("推 {}（{} KB）到 {}…", g.m.name, bytes.len() / 1024, d.host), format!("Sending {} ({} KB) to {}…", g.m.name, bytes.len() / 1024, d.host)));
-    // 新游戏要人在掌机上按，最多等 90 秒。
+    println!("{}", pick("在掌机上按 A 安装。", "Push A on the handheld to install."));
+    // 掌机上要人按，最多等 90 秒。
     let mut r = agent(90)
         .post(format!("{}/api/apps/push", base(&d.host)))
         .header("x-qing-code", &d.code)
@@ -124,7 +126,7 @@ fn push_once(dir: &Path, d: &Device) -> Result<()> {
         "updated" => println!("{}", pick(format!("换好了，掌机上开着 {}（存档留着）", g.m.name), format!("Updated. {} is open on the handheld (the saves stay).", g.m.name))),
         "installed" => println!("{}", pick(format!("装好了，掌机上开着 {}", g.m.name), format!("Installed. {} is open on the handheld.", g.m.name))),
         "declined" => bail!(pick("掌机上按了「不装」", "On the handheld, someone selected Skip.")),
-        "timeout" => bail!(pick("掌机上没人按：新游戏要在掌机上按 A 才装", "No one pushed a button on the handheld. To install a new game, push A on the handheld.")),
+        "timeout" => bail!(pick("掌机上没人按：要在掌机上按 A 才装", "No one pushed a button on the handheld. To install, push A on the handheld.")),
         s => bail!(pick(format!("掌机回了不认识的 {s}"), format!("The handheld replied with an unknown state: {s}"))),
     }
     Ok(())

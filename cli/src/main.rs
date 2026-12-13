@@ -32,7 +32,7 @@ const USAGE_ZH: &str = "vibeplay：做掌机游戏（240×160、256 色、每秒
   vibeplay web [游戏] [--out a.html]     出网页版：一个 HTML 文件，浏览器里就能玩，能发给别人
   vibeplay web --remote [--out a.html]  出不带游戏的网页版：打开时按 ?pkg=<地址> 拉一个 .vp 再玩（集市的网页用）
   vibeplay pack [游戏] [--out 目录]      打包成 <名字>.vp：拷进 TF 卡的「游戏」目录，或者 push
-  vibeplay pair <掌机的地址>             和掌机配对（掌机要开开发者模式，屏幕上有口令）
+  vibeplay pair <掌机的地址>             和掌机配对（掌机要开控制台，屏幕上有口令）
   vibeplay push [游戏] [--watch]         打包、推到配好的掌机上、打开。--watch：一改就再推
   vibeplay login                        登录集市（GitHub 账号，要人在浏览器里点）
   vibeplay publish [游戏]                查清单、不开窗口跑 600 帧、截三张图、打包、发到集市，过了马上上架
@@ -71,7 +71,7 @@ const USAGE_EN: &str = "vibeplay: make games for the handheld (240×160, 256 col
   vibeplay web [game] [--out a.html]    Make the web version: one HTML file that plays in a browser. You can send it to other people
   vibeplay web --remote [--out a.html]  Make the web version with no game. When it opens, it gets a .vp from ?pkg=<address> (the Market web page uses it)
   vibeplay pack [game] [--out dir]      Pack the game into <name>.vp. Copy it into the games folder on the TF card, or push it
-  vibeplay pair <handheld address>      Pair with the handheld (turn on developer mode; the code is on its screen)
+  vibeplay pair <handheld address>      Pair with the handheld (turn on Console; the code is on its screen)
   vibeplay push [game] [--watch]        Pack, send to the paired handheld, and open. --watch: send again after each change
   vibeplay login                        Log in to the Market (GitHub account; you click in a browser)
   vibeplay publish [game]               Check the manifest, run 600 frames with no window, take three screenshots, pack, and send to the Market. It is listed when it passes
@@ -397,7 +397,7 @@ fn doctor() -> Result<()> {
         Some(d) => check(
             device::reachable(&d),
             &pick(format!("掌机 {}", d.host), format!("handheld {}", d.host)),
-            pick("掌机开着吗？和开发机在一个 Wi‑Fi 里吗？开发者模式开了吗？", "Is the handheld on? Is it on the same Wi‑Fi as this computer? Is developer mode on?"),
+            pick("掌机开着吗？和开发机在一个 Wi‑Fi 里吗？控制台开了吗？", "Is the handheld on? Is it on the same Wi‑Fi as this computer? Is Console on?"),
         ),
         None => println!("{}", pick("  --  掌机：还没配对（要推到掌机上再 vibeplay pair <地址>）", "  --       handheld: not paired (to push to a handheld, run vibeplay pair <address> first)")),
     }

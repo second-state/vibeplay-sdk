@@ -22,7 +22,7 @@ vibeplay new star-catch && cd star-catch
 vibeplay run                  # 开窗口玩
 vibeplay web                  # dist/star-catch.html：一个文件，浏览器里就能玩，能发给别人
 vibeplay pack                 # dist/star-catch.vp：拷进 TF 卡的 games 或「游戏」目录
-vibeplay pair 192.168.1.23    # 和掌机配对一次（掌机开开发者模式，设置 → 系统里有口令）
+vibeplay pair 192.168.1.23    # 和掌机配对（设置 → 系统里打开控制台）
 vibeplay push --watch         # 推到掌机上直接开，一改就再推
 ```
 
@@ -89,22 +89,21 @@ vibeplay run --headless --frames 300 --input s.txt   # 印出每一个音调
 
 ## 装到掌机上
 
-- **Wi‑Fi**：掌机打开开发者模式。`vibeplay pair <地址>` 输屏幕上的口令，配一次。
+- **Wi‑Fi**：掌机上进设置 → 系统，打开控制台，屏上有地址和 6 位口令。
+  `vibeplay pair <地址>` 输口令。掌机出厂时控制台关着。口令每次开机都换，重启后再配一次。
+  每推一次，掌机屏上都问。按 A 装，按 B 不装。
+  用 `--watch` 时再打开开发者模式（设置 → 系统，重启生效）：这时只在新游戏、或者要换掉集市装的游戏时问，一改就直接换上。
+  开发者模式也把调试工具开给局域网，用完关掉。
   以后 `vibeplay push` 打包、推过去、直接打开。同一个游戏再推直接换，存档留着。新游戏掌机上问一次，要人按 A。
 - **TF 卡**：`vibeplay pack` 出的 `.vp` 拷进卡上的 `games` 目录（叫「游戏」也行）。插上掌机开机就安装。
 - **集市**：`vibeplay login` 登录一次（在浏览器里登 GitHub）。以后 `vibeplay publish` 查游戏、不开窗口跑 600 帧、截三张图、上传，马上上架，别人的掌机就能装。
   每发一次 `version` 要往上加。`vibeplay status` 看你的游戏，`vibeplay unpublish <名字>` 下架。
   想同时公开源码，加 `--source`。只传 `Cargo.toml`、`Cargo.lock`、`app.toml`、`src/`、`assets/`（压缩后最多 2 MB），传之前先列出来。每个游戏第一次要你输 yes。开源协议默认 MIT，要别的在 `app.toml` 里写 `license`。
 - **改一改**：集市上公开了源码的游戏，`vibeplay remix <名字> [新目录]` 下载它的源码，起一个你的新游戏，记下改自哪一版。改完照常 `publish`，集市上会写「改自」原来那个游戏。
-- **掌机连 Wi-Fi**：在设置里用十字键输口令；或者在 TF 卡根目录放一个 `wifi.toml`，插上卡开机就连：
-
-  ```toml
-  ssid = "网络名"
-  password = "口令"
-  ```
+- **掌机连 Wi-Fi**：在设置里用十字键输口令。
 
 `.vp` 是一个 tar.gz：`app.toml`、`bin/<名字>.wasm`、给掌机编好的 `bin/<名字>.cwasm`、`assets/`。
-推送和 TF 卡的包，`pack` 在开发机上编好 `.cwasm`。掌机的系统升级换了运行时，旧包要重新打。
+推送和 TF 卡的包，`pack` 还在开发机上编好 `.cwasm`。掌机不用包里的 `.cwasm`，掌机从 `.wasm` 自己编，所以旧包不用重新打。
 集市的包不带 `.cwasm`，掌机从 `.wasm` 自己编。
 
 ## 建在什么上
