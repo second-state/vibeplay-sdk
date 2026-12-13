@@ -1,7 +1,8 @@
 // VibePlay 的网页版宿主：在浏览器里跑一个游戏的 .wasm。
 // 游戏只用 13 个导入函数（qingos-sdk 的 docs/ABI.md「整屏 app 用到的」）。这里一样一样补上：
 // 画面画到 canvas，键盘、手柄、屏上的按钮当键，合成器照 qfull 的 Synth 一行一行抄过来，存档放 localStorage。
-// 页面在 window.VP 里给：{ name, title, wasm（base64）, assets: { 名字: base64 } }。
+// 页面在 window.VP 里给：{ name, title, wasm（base64）, assets: { 名字: base64 }, works: 作品的扩展名（不收是空的）, workMax }。
+// 收作品的游戏：把作品文件拖进页面（或点「加作品」），存进这个游戏的存档，名字加 work.，游戏从头开始。
 (() => {
   "use strict";
   const W = 240, H = 160, FPS = 60;
@@ -86,12 +87,16 @@
       keys: "Arrows move · X = A · Z = B · S = X · A = Y · Q = L1 · W = R1 · Enter = Start · Right Shift = Select · Gamepads work too",
       made: 'Made with <a href="https://github.com/second-state/vibeplay-sdk">VibePlay</a>',
       other: "中文", error: "The game stopped with an error. See the browser console.",
+      addWork: "Add a work", added: (n) => `Added ${n} work${n === 1 ? "" : "s"}. Restarting…`,
+      notWork: (f, ext) => `${f} is not a .${ext} file`, tooBig: (f, kb) => `${f} is too big (at most ${kb} KB)`, full: "The browser has no room left for works",
     },
     zh: {
       sound: "按任意键或点一下画面开声音",
       keys: "方向键走 · X = A · Z = B · S = X · A = Y · Q = L1 · W = R1 · 回车 = Start · 右 Shift = Select · 也认手柄",
       made: '用 <a href="https://github.com/second-state/vibeplay-sdk">VibePlay</a> 做的',
       other: "English", error: "游戏出错了，看浏览器的控制台。",
+      addWork: "加作品", added: (n) => `加了 ${n} 个作品，游戏重新开始……`,
+      notWork: (f, ext) => `${f} 不是 .${ext} 文件`, tooBig: (f, kb) => `${f} 太大了（最大 ${kb} KB）`, full: "浏览器里放不下更多作品了",
     },
   };
   const asked = (new URLSearchParams(location.search).get("lang") || "").toLowerCase();
@@ -107,7 +112,7 @@
     for (const el of document.querySelectorAll("[data-t]")) {
       const k = el.dataset.t;
       if (k === "sound" && soundOn) continue;
-      if (k === "made") el.innerHTML = t.made; else el.textContent = t[k];
+      if (k === "made") el.innerHTML = t.made; else if (typeof t[k] === "string") el.textContent = t[k];
     }
     const b = document.getElementById("lang"); if (b) b.textContent = t.other;
   }
@@ -207,6 +212,32 @@
     tz_offset: () => -new Date().getTimezoneOffset() * 60,
     lang: () => (lang === "zh" ? 1 : 0),
   };
+
+  // ---- 作品：拖进来或点「加作品」，存成 work.<文件名>，游戏从头开始（和掌机上放进作品一样，游戏起来时自己找）----
+  if (vp.works) {
+    const box = document.getElementById("works"), input = document.getElementById("work-file");
+    if (box && input) {
+      box.hidden = false;
+      input.accept = "." + vp.works;
+      document.getElementById("add-work").addEventListener("click", () => input.click());
+      input.addEventListener("change", () => addWorks(input.files));
+    }
+    addEventListener("dragover", (e) => e.preventDefault());
+    addEventListener("drop", (e) => { e.preventDefault(); addWorks(e.dataTransfer.files); });
+  }
+  async function addWorks(files) {
+    const t = TEXT[lang], ext = "." + vp.works;
+    let n = 0;
+    for (const f of files || []) {
+      const name = f.name;
+      if (!name.endsWith(ext) || name.length <= ext.length || name.length > 64 || !okName(name) || /[\\\u0000-\u001f]/.test(name)) { status.textContent = t.notWork(name, vp.works); continue; }
+      if (f.size > vp.workMax) { status.textContent = t.tooBig(name, vp.workMax / 1024); continue; }
+      const data = new Uint8Array(await f.arrayBuffer());
+      if (!tryLS(() => (localStorage.setItem(store("work." + name), toB64(data)), true), false)) { status.textContent = t.full; continue; }
+      n++;
+    }
+    if (n) { status.textContent = t.added(n); setTimeout(() => location.reload(), 600); }
+  }
 
   function fail(e) { dead = true; status.textContent = TEXT[lang].error; console.error(e); if (synth) synth.stop(); }
 

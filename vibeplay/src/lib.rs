@@ -19,6 +19,7 @@
 //! - [`FONT`]：自带的点阵字，中文英文都有。
 //! - [`save`]、[`load`]、[`list`]：存档。存在掌机上这个游戏自己的地方。
 //! - [`asset`]：读跟着游戏装来的文件（游戏目录 `assets/` 下的）。
+//! - [`works`]、[`work`]、[`erase_work`]：别人做的作品（关卡、角色这种数据文件），清单写了 `works` 的游戏才收。
 //! - [`now`]：现在的本地时间，时钟、宠物这种 app 用。
 //! - [`main!`]：游戏的入口。每帧调一次你交给 `app.every` 的函数。
 
@@ -62,4 +63,26 @@ pub fn asset(name: &str) -> Option<Vec<u8>> {
 /// 记一行日志：`vibeplay run` 印在终端里，掌机上进系统日志。
 pub fn log(s: &str) {
     qapp::host::log(s)
+}
+
+/// 作品在存档里的名字的开头：作品 `sams-world.pack` 存成 `work.sams-world.pack`。
+pub const WORK: &str = "work.";
+
+/// 放进来的所有作品的名字（不带 `work.`），排好序。
+///
+/// 作品是别人给这个游戏做的数据文件，比如关卡、角色。清单写了 `works = "扩展名"` 的游戏才收，
+/// 系统（`vibeplay run --works`、网页版拖进来、以后的掌机）把它放进这个游戏的存档，名字前面加 `work.`。
+/// 格式、检查、兼容是游戏自己的事：读不懂的作品，跟人说一声，别崩。
+pub fn works() -> Vec<String> {
+    list().into_iter().filter_map(|n| n.strip_prefix(WORK).map(str::to_string)).filter(|n| !n.is_empty()).collect()
+}
+
+/// 读一个作品。`name` 是 [`works`] 给的名字。没有回 None。
+pub fn work(name: &str) -> Option<Vec<u8>> {
+    load(&format!("{WORK}{name}"))
+}
+
+/// 删一个作品：人在游戏里选「删掉」时用。
+pub fn erase_work(name: &str) -> bool {
+    erase(&format!("{WORK}{name}"))
 }

@@ -162,6 +162,9 @@ vibeplay pair 192.168.1.23 && vibeplay push # 推到掌机上直接开（掌机�
 - **存档**：`vibeplay::save("best", 字节)`、`vibeplay::load("best")`、`vibeplay::erase`。存在掌机上这个游戏自己的地方，浏览器里存在本机。
   `vibeplay::list()` 回所有档的名字（排好序），存了好几份（比如每一关一份、`slot-1`、`slot-2`）时用。
 - **跟着游戏的文件**：`vibeplay::asset("levels.txt")` 读游戏目录 `assets/` 下的文件，只读，没有子目录。关卡、对话这种数据放这里，不用写进代码。打包、网页版、`run`、`shot` 都带着它。
+- **作品**（别人给这个游戏做的关卡、角色这种数据文件）：清单写 `works = "pack"`（作品文件的扩展名），游戏用 `vibeplay::works()` 列出名字，`vibeplay::work(名字)` 读，`vibeplay::erase_work(名字)` 删（人在游戏里选「删掉」时）。
+  作品存在这个游戏的存档里，名字前面是 `work.`。格式、检查、版本兼容都是游戏自己的事：读不懂的作品要跟人说一声，不能崩。作品里不能有代码，改规则要 `remix` 成新游戏。
+  试的时候：`vibeplay run --works 目录`、`vibeplay shot --works 目录 …` 把目录里的作品放进去；网页版里把文件拖进页面或点「加作品」。一个作品最大 256 KB。
 - **日志**：`vibeplay::log("…")`，`vibeplay run` 印在终端里。
 
 ## 骨架

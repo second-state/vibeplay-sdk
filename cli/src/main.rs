@@ -22,7 +22,7 @@ const USAGE_ZH: &str = "vibeplay：做掌机游戏（240×160、256 色、每秒
 
   vibeplay doctor                       查开发机缺什么（Rust、wasm32 目标、掌机连没连上）
   vibeplay new <目录> [--title 名字]     从模板起一个新游戏
-  vibeplay run [游戏] [--lang zh] [--time 时间]
+  vibeplay run [游戏] [--lang zh] [--time 时间] [--works 目录]
                                         开窗口玩，有声音。存档放在 <游戏>/save/
   vibeplay run [游戏] --headless --frames N [--input 脚本] [--data 目录] [--lang zh] [--time 时间]
                                         不开窗口，按脚本按键，印出每一个音调和录音
@@ -49,6 +49,7 @@ const USAGE_ZH: &str = "vibeplay：做掌机游戏（240×160、256 色、每秒
 --time 把钟定住，比如 2026-11-14T07:30:00（本机时区）或 2026-11-14T07:30:00+09:00。以后每 60 帧走一秒。
          看时间的 app（时钟、宠物）截图要稳就加它。不加用这台电脑的钟。
 --data 是存档放在哪个目录。--headless 和 shot 不给就存不了：vibeplay::save 回 false，读也读不到。
+--works 把一个目录（或一个文件）里的作品放进游戏，跟别人送来的一样：清单要写 works = \"扩展名\"。run、shot 都能加。没给 --data 就用一个临时目录。
 [游戏] 是游戏的目录（有 app.toml），不写是当前目录。run、shot 也能直接给一个 .wasm 文件。
 清单写了 frame = \"640x480\" 的是真彩 app（640×480、RGB565）：run 放在 720×480 的窗口中间，shot 存 640×480。网页版不认。
 按键脚本一行一条：「帧 键…」或「起-止 键…」，帧从 0 数，# 后面是注释。
@@ -61,7 +62,7 @@ const USAGE_EN: &str = "vibeplay: make games for the handheld (240×160, 256 col
 
   vibeplay doctor                       Check what this computer needs (Rust, the wasm32 target, the handheld connection)
   vibeplay new <dir> [--title name]     Start a new game from the template
-  vibeplay run [game] [--lang zh] [--time time]
+  vibeplay run [game] [--lang zh] [--time time] [--works dir]
                                         Play in a window, with sound. Saves go in <game>/save/
   vibeplay run [game] --headless --frames N [--input script] [--data dir] [--lang zh] [--time time]
                                         Run with no window. Press keys from a script. Print each tone and each recording
@@ -88,6 +89,7 @@ All Market commands accept --market <address> (for a local test, give the wrangl
 --time stops the clock at a time, for example 2026-11-14T07:30:00 (local time zone) or 2026-11-14T07:30:00+09:00. After that, the clock moves one second every 60 frames.
          Use it for apps that show the time (clocks, pets) to get the same screenshots each time. Without it, the clock of this computer is used.
 --data is the folder for saves. --headless and shot cannot save without it: vibeplay::save returns false, and a read gets nothing.
+--works puts the works in a folder (or one file) into the game, as if someone sent them: the manifest must have works = \"extension\". run and shot both accept it. Without --data, a temporary folder is used.
 [game] is the game folder (it has app.toml). The default is the current folder. run and shot also accept a .wasm file.
 A manifest with frame = \"640x480\" is a true-color app (640×480, RGB565): run shows it in the middle of a 720×480 window, and shot saves 640×480. The web version does not support it.
 Key script: one line for each entry, \"frame keys…\" or \"start-end keys…\". Frames start at 0. Text after # is a comment.
@@ -199,9 +201,9 @@ fn run(mut args: Vec<String>) -> Result<()> {
             new::create(Path::new(dir), a.get("title"), a.path("sdk").as_deref())
         }
         "run" if a.has("headless") => {
-            a.only(&["headless", "frames", "input", "data", "lang", "time"])?;
+            a.only(&["headless", "frames", "input", "data", "lang", "time", "works"])?;
             let frames: u64 = a.get("frames").context(pick("--headless 要 --frames N", "--headless needs --frames N"))?.parse().context(pick("--frames 要整数", "--frames needs an integer"))?;
-            let mut p = load(&a, a.path("data"))?;
+            let mut p = load(&a, data_dir(&a, a.path("data"))?)?;
             p.run(frames, &script(&a)?, |n, t| match t.channel {
                 // 第五个声道放的是短录音（tone_wav），没有频率。
                 4 => println!("{}", pick(format!("帧 {n} 录音 毫秒={} 音量={}", t.ms, t.volume), format!("frame {n} recording ms={} volume={}", t.ms, t.volume))),
@@ -211,15 +213,15 @@ fn run(mut args: Vec<String>) -> Result<()> {
             Ok(())
         }
         "run" => {
-            a.only(&["data", "lang", "time"])?;
+            a.only(&["data", "lang", "time", "works"])?;
             let g = a.game(0);
-            let data = a.path("data").or_else(|| g.is_dir().then(|| g.join("save")));
+            let data = data_dir(&a, a.path("data").or_else(|| g.is_dir().then(|| g.join("save"))))?;
             let name = game::module_of(&g)?.1;
             let mut p = load(&a, data)?;
             window::play(&name, &mut p)
         }
         "shot" => {
-            a.only(&["frames", "input", "data", "out", "scale", "crop", "lang", "time"])?;
+            a.only(&["frames", "input", "data", "out", "scale", "crop", "lang", "time", "works"])?;
             shot(&a)
         }
         "web" if a.has("remote") => {
@@ -303,6 +305,36 @@ fn script(a: &Args) -> Result<script::Script> {
     }
 }
 
+/// 存档的目录。给了 `--works <目录>`：把那里的作品放进存档（名字加 `work.`），没给 `--data` 就用一个临时目录。
+fn data_dir(a: &Args, data: Option<PathBuf>) -> Result<Option<PathBuf>> {
+    let Some(from) = a.path("works") else { return Ok(data) };
+    let g = game::Game::open(&a.game(0))?;
+    if g.m.works.is_empty() {
+        bail!(pick(format!("{} 不收作品：清单里加一行 works = \"扩展名\"", g.m.name), format!("{} does not take works. Add works = \"extension\" to the manifest", g.m.name)));
+    }
+    let data = data.unwrap_or_else(|| std::env::temp_dir().join(format!("vibeplay-works-{}", std::process::id())));
+    std::fs::create_dir_all(&data).with_context(|| pick(format!("建不了 {}", data.display()), format!("Cannot make {}", data.display())))?;
+    let files = if from.is_file() { vec![from.clone()] } else { std::fs::read_dir(&from).with_context(|| pick(format!("读不了 {}", from.display()), format!("Cannot read {}", from.display())))?.filter_map(|e| e.ok().map(|e| e.path())).collect() };
+    let mut n = 0;
+    for f in files {
+        let file = f.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        if !f.is_file() || !file.ends_with(&format!(".{}", g.m.works)) {
+            continue;
+        }
+        if !game::work_name_ok(&file, &g.m.works) {
+            bail!(pick(format!("作品的文件名不行：{file}（最长 64 个字，不以 . 开头）"), format!("Bad work file name: {file} (at most 64 characters, not starting with .)")));
+        }
+        let bytes = std::fs::read(&f)?;
+        if bytes.len() > game::WORK_MAX {
+            bail!(pick(format!("{file} 太大了：{} KB，作品最大 {} KB", bytes.len() / 1024, game::WORK_MAX / 1024), format!("{file} is too big: {} KB. A work can be at most {} KB", bytes.len() / 1024, game::WORK_MAX / 1024)));
+        }
+        std::fs::write(data.join(format!("work.{file}")), bytes)?;
+        n += 1;
+    }
+    eprintln!("{}", pick(format!("放进了 {n} 个作品（.{}）", g.m.works), format!("Put in {n} works (.{})", g.m.works)));
+    Ok(Some(data))
+}
+
 /// 编好游戏、装进播放器。`data` 是存档的目录，None 时存不了。
 fn load(a: &Args, data: Option<PathBuf>) -> Result<Player> {
     match a.get("lang").unwrap_or("en") {
@@ -342,7 +374,7 @@ fn shot(a: &Args) -> Result<()> {
     }
     at.sort();
     let name = game::module_of(&a.game(0))?.1;
-    let mut p = load(a, a.path("data"))?;
+    let mut p = load(a, data_dir(a, a.path("data"))?)?;
     // 真彩的画面（frame = "640x480"）默认不放大：和掌机的屏上一样大。
     let one = p.full().format() == qfull::full::Format::Rgb565;
     let scale: usize = a.get("scale").map(str::parse).transpose().context(pick("--scale 要整数", "--scale needs an integer"))?.unwrap_or(if one { 1 } else { 3 });
