@@ -38,6 +38,18 @@ pub struct AppSection {
     /// 游戏还是应用：`game`（不写就是）或 `app`。集市按它分两栏。
     #[serde(default)]
     pub kind: String,
+    /// 收作品：作品文件的扩展名，比如 `pack`。不写就不收（`vibeplay::works()` 一直是空的）。
+    #[serde(default)]
+    pub works: String,
+}
+
+/// 一个作品文件最大多少字节。网页版存在 localStorage 里，不能太大。
+pub const WORK_MAX: usize = 256 * 1024;
+
+/// 作品的文件名对不对：要清单写的扩展名，能当存档的名字（没有 `/`，不以 `.` 开头），不太长。
+pub fn work_name_ok(name: &str, ext: &str) -> bool {
+    let stem = name.strip_suffix(&format!(".{ext}")).unwrap_or("");
+    !stem.is_empty() && name.len() <= 64 && !name.starts_with('.') && !name.contains('/') && !name.contains('\\') && !name.contains("..") && !name.chars().any(char::is_control)
 }
 
 impl AppSection {
@@ -83,6 +95,9 @@ impl Game {
         }
         if !a.kind.is_empty() && a.kind != "game" && a.kind != "app" {
             bad.push(pick(format!("kind = \"{}\"：游戏写 game（不写也是），应用写 app", a.kind), format!("kind = \"{}\": write game for a game (this is the default), or app for an app", a.kind)));
+        }
+        if !a.works.is_empty() && (a.works.len() > 8 || !a.works.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()) || ["vp", "wasm", "cwasm", "toml"].contains(&a.works.as_str())) {
+            bad.push(pick(format!("works = \"{}\"：写作品文件的扩展名，小写字母和数字，最多 8 个，比如 \"pack\"", a.works), format!("works = \"{}\": write the file extension of works, lowercase letters and digits, at most 8, for example \"pack\"", a.works)));
         }
         if !a.cover.is_empty() {
             let c = dir.join(&a.cover);
@@ -145,4 +160,19 @@ pub fn module_of(path: &Path) -> Result<(PathBuf, String, u64)> {
     }
     let g = Game::open(path)?;
     Ok((g.build()?, g.m.name.clone(), g.m.memory_mb))
+}
+
+#[cfg(test)]
+mod work_tests {
+    use super::work_name_ok;
+
+    #[test]
+    fn work_file_names_must_be_safe_save_names_with_the_right_extension() {
+        assert!(work_name_ok("sams-world.pack", "pack"));
+        assert!(work_name_ok("我的关卡.pack", "pack"));
+        for bad in [".pack", ".hidden.pack", "a/b.pack", "a..b.pack", "x.txt", "pack", "a\nb.pack"] {
+            assert!(!work_name_ok(bad, "pack"), "{bad:?}");
+        }
+        assert!(!work_name_ok(&format!("{}.pack", "a".repeat(60)), "pack"));
+    }
 }

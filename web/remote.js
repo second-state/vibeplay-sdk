@@ -39,7 +39,7 @@
     const assets = {};
     for (const [p, b] of Object.entries(files)) if (p.startsWith("assets/") && !p.slice(7).includes("/")) assets[p.slice(7)] = toB64(b);
     const en = field("title_en") || field("title") || name;
-    window.VP = { name, title: { en, zh: field("title_zh") || en }, wasm: toB64(wasm), assets };
+    window.VP = { name, title: { en, zh: field("title_zh") || en }, wasm: toB64(wasm), assets, works: field("works"), workMax: 256 * 1024 };
     document.title = en;
     document.querySelector("h1").textContent = en;
     status.textContent = "";

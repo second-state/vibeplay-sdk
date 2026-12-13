@@ -46,7 +46,7 @@ pub fn page(dir: &Path) -> Result<String> {
         }
     }
     let title = g.m.title_in("en").to_string();
-    let data = serde_json::json!({ "name": g.m.name, "title": { "en": title, "zh": g.m.title_in("zh") }, "wasm": b64(&wasm), "assets": assets });
+    let data = serde_json::json!({ "name": g.m.name, "title": { "en": title, "zh": g.m.title_in("zh") }, "wasm": b64(&wasm), "assets": assets, "works": g.m.works, "workMax": crate::game::WORK_MAX });
     // JSON 放进 <script>：`</` 换成 `<\/`，不会提前把 script 关上。
     let data = data.to_string().replace("</", "<\\/");
     Ok(PAGE.replace("{{title}}", &escape(&title)).replace("{{data}}", &data).replace("{{player}}", PLAYER))
