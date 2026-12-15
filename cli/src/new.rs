@@ -48,9 +48,9 @@ crate-type = ["cdylib", "rlib"]
 # The game is its own workspace, so it does not mix with another Rust project around it.
 [workspace]
 
-# The wasm build uses release: small and fast.
+# The wasm build uses release. Optimized for speed: a frame costs less CPU, so the handheld uses less battery.
 [profile.release]
-opt-level = "z"
+opt-level = 3
 lto = true
 codegen-units = 1
 strip = true

@@ -25,9 +25,10 @@ opt-level = 3
 [profile.dev.package.wasmtime-internal-cranelift]
 opt-level = 3
 
-# Games are built to wasm with release: small and fast.
+# Games are built to wasm with release. Optimized for speed: about 13% larger than "z", and a frame costs
+# less than half the CPU (skyfire, 12000 frames: 4.3 s with "z", 1.6 s with 3). The handheld uses less battery.
 [profile.release]
-opt-level = "z"
+opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
