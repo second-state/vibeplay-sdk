@@ -13,7 +13,7 @@
 命令跑完，有新版会提示一句（一天最多查一次）。跑 `vibeplay update` 升级，再跑一次 `vibeplay skill install`。设 `VIBEPLAY_NO_UPDATE_CHECK=1` 不查。
 
 ```sh
-cargo install --git https://github.com/second-state/vibeplay-sdk vibeplay-cli
+cargo install --locked --git https://github.com/second-state/vibeplay-sdk --tag v0.4.3 vibeplay-cli
 rustup target add wasm32-unknown-unknown
 vibeplay doctor               # 查缺什么，给出补上的命令
 vibeplay skill install        # 给 Claude Code、Codex 装上说明；别的 agent 让它跑 vibeplay skill
@@ -110,7 +110,7 @@ vibeplay run --headless --frames 300 --input s.txt   # 印出每一个音调
 
 游戏是 [QingOS](https://qingos.korekore.ai/zh/) 上的一个整屏 app。写 app 的库（qapp）和放整屏 app 的库（qfull）在 [qingos-sdk](https://github.com/second-state/qingos-sdk) 里，这里用 git 依赖。
 
-`Cargo.lock` 把 qingos-sdk 钉在一个提交上。qingos-sdk 换了 wasmtime 的版本，这里也要 `cargo update -p qfull -p qapp`。掌机只认同一个 wasmtime 主版本编的 `.cwasm`；认不了就从 `.wasm` 重编一次。
+`Cargo.toml` 把 qingos-sdk 钉在一个提交上，所以用同一个 SDK 版本的游戏，每次拿到的代码都一样。QingOS 换了 qingos-sdk 的提交，这里也要改 `rev`（发版步骤在 [AGENTS.md](AGENTS.md)）。掌机只认同一个 wasmtime 主版本编的 `.cwasm`；认不了就从 `.wasm` 重编一次。
 
 ## 开源协议
 
