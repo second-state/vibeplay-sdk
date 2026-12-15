@@ -1,12 +1,12 @@
 [app]
 name      = "blank"
 title     = "Star Catch"
-title_zh  = "捡星星"             # 系统是中文时用这个名字
+title_zh  = "捡星星"             # used when the system language is Chinese
 description    = "Catch the falling stars before the time runs out."
-description_zh = "时间到之前，把落下来的星星都接住。"   # 集市上的介绍，系统是中文时用这一句
+description_zh = "时间到之前，把落下来的星星都接住。"   # the text in the Market when the system language is Chinese
 version   = "0.1.0"
 command   = "bin/blank.cwasm"
 screen    = "full"
-cover     = "assets/cover.png"   # 掌机的家上的封面，96×80
+cover     = "assets/cover.png"   # the cover on the home screen of the handheld, 96×80
 rate_hz   = 60
 memory_mb = 16

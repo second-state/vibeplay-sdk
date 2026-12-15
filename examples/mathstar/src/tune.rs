@@ -1,12 +1,12 @@
-//! 曲子和提示音，都是自己写的。旋律在方波 1，低音在三角波，方波 2 给错的提示音。
+//! The songs and sound cues, all our own. Melody on square 1, bass on triangle. Square 2 plays the wrong-answer cue.
 
 use vibeplay::full::{Channel, Song, Track};
 
 fn t(ch: Channel, vol: u32, notes: &str) -> Track {
-    Track::parse(ch, vol, notes).expect("曲子写错了")
+    Track::parse(ch, vol, notes).expect("the song has an error")
 }
 
-/// 标题：蹦蹦跳跳的大调，一直循环。
+/// Title: a bouncy tune in a major key, in a loop.
 pub fn title() -> Song {
     Song::new(
         8,
@@ -18,7 +18,7 @@ pub fn title() -> Song {
     )
 }
 
-/// 答对了：往上跳的四个音。
+/// Right answer: four rising notes.
 pub fn right() -> Song {
     Song::new(
         4,
@@ -27,12 +27,12 @@ pub fn right() -> Song {
     )
 }
 
-/// 答错了：轻轻的两个低音，不吓人。
+/// Wrong answer: two soft low notes that do not scare the child.
 pub fn wrong() -> Song {
     Song::new(8, false, vec![t(Channel::Square2, 12, "D3 A2:3")])
 }
 
-/// 一局做完。星星多，曲子长一点、高一点。
+/// The end of a round. With more stars, the tune is longer and higher.
 pub fn done(stars: u8) -> Song {
     let tune = match stars {
         10 => "C5 E5 G5 C6 G5 C6 E6:2 D6 C6 G5 E5 C6:4",

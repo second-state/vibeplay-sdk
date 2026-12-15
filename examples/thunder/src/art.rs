@@ -1,9 +1,10 @@
-//! 画面：调色板、每关的配色、字符画。都是自己画的。
-//! 主角、敌兵拆成上半身和腿两块，拼起来是一张 24×24：上半身跟着往哪打换，腿跟着跑换。
+//! The graphics: the palette, the colors of each stage, and the character art. We drew all of it.
+//! The hero and the soldiers have two parts, the upper body and the legs, which make one 24x24 sprite.
+//! The upper body changes with the aim. The legs change with the run.
 
 use vibeplay::full::Sprite;
 
-// ---------- 调色板 ----------
+// ---------- Palette ----------
 pub const SKY: u8 = 0;
 pub const INK: u8 = 1;
 pub const WHITE: u8 = 2;
@@ -48,7 +49,7 @@ pub const CYAN: u8 = 40;
 pub const SAND: u8 = 41;
 pub const SAND_LO: u8 = 42;
 pub const BLACK: u8 = 43;
-// 每关换的颜色。
+// The colors that change with each stage.
 pub const SKY2: u8 = 44;
 pub const SKY3: u8 = 45;
 pub const BG_FAR: u8 = 46;
@@ -113,7 +114,7 @@ pub const PALETTE: [(u8, [u8; 3]); 44] = [
     (BLACK, [0x00, 0x00, 0x00]),
 ];
 
-/// 每关的场景。
+/// The scene of each stage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Theme {
     Jungle,
@@ -133,22 +134,22 @@ impl Theme {
             out
         };
         match self {
-            // 傍晚的丛林：橙红的天，远山发紫，近处的树墨绿。
+            // The jungle at dusk: an orange-red sky, purple far hills, and dark green near trees.
             Theme::Jungle => c([
                 0x2c1c4c, 0x8c3c5c, 0xf08850, 0x6c3c6c, 0x2c4c3c, 0x18382c, 0x0c1c18, 0xffd890, 0x1c4c8c, 0x60a0e0, 0x10305c, 0x58b040, 0xa0e070, 0x2c6c24, 0x6c5038,
                 0x98785c,
             ]),
-            // 瀑布：白天，崖是灰褐的石头，水是亮蓝。
+            // The waterfall: daytime, gray-brown rock cliffs, and bright blue water.
             Theme::Falls => c([
                 0x3c78c8, 0x70a8e8, 0xa8d8f8, 0x5c5c6c, 0x6c6058, 0x4c4440, 0x2c2828, 0xffffff, 0x3c88e0, 0xc8f0ff, 0x1c58b0, 0x7c9c50, 0xb0d078, 0x4c6430, 0x786c60,
                 0xa09888,
             ]),
-            // 雪原的夜：深蓝的天，雪山，地上是雪。
+            // The snowfield at night: a dark blue sky, snow mountains, and snow on the ground.
             Theme::Snow => c([
                 0x0c1028, 0x182448, 0x2c3c6c, 0x4c5c8c, 0x8c9cc8, 0x3c4870, 0x1c2440, 0xf0f8ff, 0x3c5c8c, 0x9cc0e8, 0x1c3058, 0xe8f0fc, 0xffffff, 0xa8b8d8, 0x5c6880,
                 0x8c98b0,
             ]),
-            // 要塞里：暗的铁墙，红灯，地上是铁格板。
+            // Inside the fortress: dark iron walls, red lights, and a floor of iron grating.
             Theme::Fort => c([
                 0x140c14, 0x24141c, 0x341c24, 0x3c2c34, 0x2c2430, 0x1c1820, 0x0c0810, 0xff5030, 0xa02818, 0xff8040, 0x601010, 0x8c94a0, 0xd0d8e0, 0x4c5060, 0x4c4450,
                 0x6c6470,
@@ -157,9 +158,9 @@ impl Theme {
     }
 }
 
-// ---------- 主角 ----------
+// ---------- Hero ----------
 
-/// 两个突击队员：雷系红头巾、绿背心；霆系蓝头巾、沙色背心。
+/// The two commandos: Bolt has a red headband and a green vest. Storm has a blue headband and a sand vest.
 pub const HERO_KEYS: [(char, u8); 16] = [
     ('k', INK),
     ('a', HAIR),
@@ -179,12 +180,12 @@ pub const HERO_KEYS: [(char, u8); 16] = [
     ('M', HELM_HI),
 ];
 
-/// 霆的颜色：把雷的换掉。
+/// The colors of Storm: they replace the colors of Bolt.
 pub const TING: [(u8, u8); 6] = [(BAND, BLUE), (BAND_HI, BLUE_HI), (VEST, SAND), (VEST_LO, SAND_LO), (PANTS, GREEN_LO), (PANTS_LO, GRAY_LO)];
-/// 敌兵的颜色：背心、裤子换成灰的。
+/// The colors of the enemy soldiers: the vest and the pants become gray.
 pub const ENEMY: [(u8, u8); 4] = [(VEST, UNI), (VEST_LO, UNI_LO), (PANTS, EPANTS), (PANTS_LO, EPANTS_LO)];
 
-/// 头：头发、头巾（后面飘一截）。
+/// The head: the hair and the headband (its end flies behind).
 const HEAD: [&str; 7] = [
     "......kkkk..............",
     ".....kaaaak.............",
@@ -194,7 +195,7 @@ const HEAD: [&str; 7] = [
     ".h...kssssSk............",
     "......kssSk.............",
 ];
-/// 敌兵的头：钢盔。
+/// The head of an enemy soldier: a steel helmet.
 const HELMET: [&str; 7] = [
     "......kkkkk.............",
     ".....kmmMMmk............",
@@ -205,7 +206,7 @@ const HELMET: [&str; 7] = [
     "......kssSk.............",
 ];
 
-/// 身子（第 7 到 15 行），往哪打一张。往下斜着的枪伸到腿那里。
+/// The body (rows 7 to 15), one for each aim. The gun that points diagonally down reaches into the leg rows.
 const BODY_FWD: [&str; 9] = [
     ".....kvvvvvkk...........",
     "....kvVvvvvssskkkkkkkk..",
@@ -228,7 +229,7 @@ const BODY_UP: [&str; 9] = [
     "",
     "",
 ];
-/// 往上打时枪在头旁边竖着（第 0 到 6 行）。
+/// When the hero aims up, the gun is vertical beside the head (rows 0 to 6).
 const GUN_UP: [&str; 7] = [
     "...........kGk..........",
     "...........kgk..........",
@@ -269,7 +270,7 @@ const BODY_DIAG_DOWN: [&str; 9] = [
     ".................kGk....",
     "..................kk....",
 ];
-/// 敌兵跑：两手一前一后，没拿枪。
+/// An enemy soldier runs: one hand in front, one hand behind, no gun.
 const BODY_RUN: [&str; 9] = [
     ".....kvvvvvk............",
     "....kvVvvvvvk...........",
@@ -282,10 +283,10 @@ const BODY_RUN: [&str; 9] = [
     "",
 ];
 
-/// 胯（第 13 到 15 行）：身子和腿接起来。
+/// The hips (rows 13 to 15): they connect the body and the legs.
 const HIPS: [&str; 3] = ["....kppppppk....", "....kpPppPpk....", "....kppkkppk...."];
 
-/// 腿（第 16 到 23 行）：站、跑三张。
+/// The legs (rows 16 to 23): one stand frame and three run frames.
 const LEGS: [[&str; 8]; 4] = [
     [
         "....kppk.kppk...",
@@ -329,7 +330,7 @@ const LEGS: [[&str; 8]; 4] = [
     ],
 ];
 
-/// 趴下：一张 32×8，头在右边，枪往前。
+/// Prone: one 32x8 sprite. The head is on the right and the gun points forward.
 pub const PRONE: [&str; 8] = [
     "..................kkkk..........",
     ".................kaaaak.........",
@@ -340,7 +341,7 @@ pub const PRONE: [&str; 8] = [
     "kbbkpppPpppppvvVvvvvvkkkgkkkkkkk",
     "kkkkkkkkkkkkkkkkkkkkkk..kk......",
 ];
-/// 跳起来翻跟头：缩成一团。转着画四个方向。
+/// The somersault in a jump: the body is a ball. The game draws it in four rotations.
 pub const SPIN: [&str; 16] = [
     "................",
     "......kkkk......",
@@ -359,7 +360,7 @@ pub const SPIN: [&str; 16] = [
     "......kkkkk.....",
     "................",
 ];
-/// 倒在地上，脸朝天。
+/// Down on the ground, face up.
 pub const DOWNED: [&str; 6] = [
     "........................",
     "..................kkkk..",
@@ -369,7 +370,7 @@ pub const DOWNED: [&str; 6] = [
     "kkkkkkkkkkkkkkkkkkkkkk..",
 ];
 
-/// 往哪打。
+/// The aim direction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Aim {
     Fwd,
@@ -378,7 +379,7 @@ pub enum Aim {
     DiagDown,
 }
 
-/// 拼一张 24×24：腿在下面，上面压头和身子。
+/// Build one 24x24 sprite: the legs are below, and the head and the body go on top.
 fn compose(head: &[&str], body: &[&str], gun: Option<&[&str]>, legs: &[&str]) -> Sprite {
     let mut rows: Vec<String> = vec![String::new(); 24];
     for (i, r) in head.iter().enumerate() {
@@ -402,7 +403,7 @@ fn compose(head: &[&str], body: &[&str], gun: Option<&[&str]>, legs: &[&str]) ->
     Sprite::art(&refs, &HERO_KEYS)
 }
 
-/// 两行字符画叠起来：上面那行不是 `.` 的字符盖住下面的。
+/// Put one art row on another: each character of the top row that is not `.` covers the one below.
 fn overlay(under: &str, over: &str) -> String {
     let (a, b): (Vec<char>, Vec<char>) = (under.chars().collect(), over.chars().collect());
     (0..a.len().max(b.len()))
@@ -413,7 +414,7 @@ fn overlay(under: &str, over: &str) -> String {
         .collect()
 }
 
-/// 主角的样子：`[往哪打][腿]`，腿 0 是站，1 到 3 是跑。
+/// The hero poses: `[aim][leg]`. Leg 0 is the stand frame, and legs 1 to 3 are the run frames.
 pub fn hero_poses() -> Vec<Vec<Sprite>> {
     [Aim::Fwd, Aim::Up, Aim::DiagUp, Aim::DiagDown]
         .iter()
@@ -429,7 +430,7 @@ pub fn hero_poses() -> Vec<Vec<Sprite>> {
         .collect()
 }
 
-/// 敌兵：跑三张、端枪站一张、端枪往上斜一张、往下斜一张。
+/// The enemy soldier: three run frames, then three stand frames with the gun: forward, diagonally up, diagonally down.
 pub fn soldier_poses() -> Vec<Sprite> {
     let mut v: Vec<Sprite> = (1..4).map(|i| compose(&HELMET, &BODY_RUN, None, &LEGS[i])).collect();
     v.push(compose(&HELMET, &BODY_FWD, None, &LEGS[0]));
@@ -438,7 +439,7 @@ pub fn soldier_poses() -> Vec<Sprite> {
     v.into_iter().map(|s| s.recolor(&ENEMY)).collect()
 }
 
-/// 转 90 度（顺时针）。
+/// Rotate by 90 degrees (clockwise).
 pub fn rotate(s: &Sprite) -> Sprite {
     let mut px = vec![0; s.px.len()];
     for y in 0..s.h {
@@ -450,7 +451,7 @@ pub fn rotate(s: &Sprite) -> Sprite {
     Sprite { w: s.h, h: s.w, px }
 }
 
-/// 上下翻过来。
+/// Flip top to bottom.
 pub fn flip_v(s: &Sprite) -> Sprite {
     let mut px = Vec::with_capacity(s.px.len());
     for y in (0..s.h).rev() {
@@ -461,9 +462,9 @@ pub fn flip_v(s: &Sprite) -> Sprite {
     Sprite { w: s.w, h: s.h, px }
 }
 
-// ---------- 敌人 ----------
+// ---------- Enemies ----------
 
-/// 蹲在沙袋后面扔手雷的兵：16×16，蹲着、举手扔两张。
+/// The soldier that squats behind sandbags and throws grenades: 16x16, one squat frame and one throw frame.
 pub const LOBBER: [[&str; 16]; 2] = [
     [
         "................",
@@ -503,7 +504,7 @@ pub const LOBBER: [[&str; 16]; 2] = [
     ],
 ];
 
-/// 沙袋：16×8，挡在兵前面。
+/// The sandbags: 16x8, in front of the soldier.
 pub const SANDBAG: [&str; 8] = [
     "..kkkkk.kkkkk...",
     ".kyyyYykyyyYyk..",
@@ -516,7 +517,7 @@ pub const SANDBAG: [&str; 8] = [
 ];
 pub const SANDBAG_KEYS: [(char, u8); 4] = [('k', INK), ('y', SAND), ('Y', WHITE), ('o', SAND_LO)];
 
-/// 墙上的炮台底座：16×16，圆的铁盘。炮管另外画。
+/// The base of the wall turret: 16x16, a round iron disk. The game draws the barrel separately.
 pub const TURRET: [&str; 16] = [
     "kkkkkkkkkkkkkkkk",
     "kzzzzzzzzzzzzzzk",
@@ -537,7 +538,7 @@ pub const TURRET: [&str; 16] = [
 ];
 pub const TURRET_KEYS: [(char, u8); 6] = [('k', INK), ('z', STEEL_LO), ('s', STEEL), ('S', STEEL_HI), ('r', RED), ('R', RED_HI)];
 
-/// 地堡：关着、开着两张。开着能打，打坏了掉勋章。
+/// The pillbox: one closed frame and one open frame. You can hit it while it is open. It drops a medal when you destroy it.
 pub const PILLBOX: [[&str; 16]; 2] = [
     [
         "....kkkkkkkk....",
@@ -577,7 +578,7 @@ pub const PILLBOX: [[&str; 16]; 2] = [
     ],
 ];
 
-/// 飞过去的补给舱：16×10，两边有小翅膀。
+/// The supply pod that flies past: 16x10, with a small wing on each side.
 pub const POD: [[&str; 10]; 2] = [
     [
         "......kkkk......",
@@ -605,7 +606,7 @@ pub const POD: [[&str; 10]; 2] = [
     ],
 ];
 
-/// 勋章：14×12，翅膀加中间一块牌子，牌子上印字母（字母另外画）。
+/// The medal: 14x12, two wings and a plate in the middle. The plate shows a letter (the game draws it separately).
 pub const MEDAL: [&str; 12] = [
     "....kkkkkk....",
     "kk.kyyyyyyk.kk",
@@ -622,7 +623,7 @@ pub const MEDAL: [&str; 12] = [
 ];
 pub const MEDAL_KEYS: [(char, u8); 5] = [('k', INK), ('y', YELLOW), ('Y', YELLOW_HI), ('o', ORANGE), ('w', WHITE)];
 
-/// 勋章上的字母，5×5：S 散弹、M 机枪、L 激光、F 火球、R 快、B 护盾。
+/// The letters on the medals, 5x5: S spread gun, M machine gun, L laser, F fireball, R rapid, B barrier.
 pub const LETTERS: [(char, [&str; 5]); 6] = [
     ('S', [".xxx.", "x....", ".xxx.", "....x", "xxxx."]),
     ('M', ["x...x", "xx.xx", "x.x.x", "x...x", "x...x"]),
@@ -632,7 +633,7 @@ pub const LETTERS: [(char, [&str; 5]); 6] = [
     ('B', ["xxxx.", "x...x", "xxxx.", "x...x", "xxxx."]),
 ];
 
-/// 滚下来的石头：16×16。
+/// The boulder that rolls down: 16x16.
 pub const BOULDER: [&str; 16] = [
     ".....kkkkkk.....",
     "...kkSSSSssskk..",
@@ -653,7 +654,7 @@ pub const BOULDER: [&str; 16] = [
 ];
 pub const ROCK_KEYS: [(char, u8); 4] = [('k', INK), ('S', FILL_HI), ('s', FILL), ('z', FILL_LO)];
 
-/// 坦克：40×24，炮管往左。
+/// The tank: 40x24. The barrel points left.
 pub const TANK: [&str; 24] = [
     "........................................",
     "........................................",
@@ -682,11 +683,12 @@ pub const TANK: [&str; 24] = [
 ];
 pub const TANK_KEYS: [(char, u8); 6] = [('k', INK), ('S', GREEN_HI), ('s', GREEN), ('z', GREEN_LO), ('g', GRAY), ('r', RED)];
 
-// ---------- 地图块 ----------
+// ---------- Tiles ----------
 
 pub const TILE_KEYS: [(char, u8); 10] = [('k', INK), ('t', TOP), ('T', TOP_HI), ('d', TOP_LO), ('f', FILL), ('F', FILL_HI), ('l', FILL_LO), ('w', WATER), ('W', WATER_HI), ('o', WATER_LO)];
 
-/// 能站上去的台子顶：草、雪、铁格板（看每关的颜色）。从下面能跳上来。
+/// The top of a ledge that you can stand on: grass, snow, or iron grating (the stage colors decide).
+/// You can jump up through it from below.
 pub const T_LEDGE: [&str; 16] = [
     "TTtTTTTtTTTTTtTT",
     "tTttTtttTttTtttT",
@@ -705,7 +707,7 @@ pub const T_LEDGE: [&str; 16] = [
     "ffffffffflffffff",
     "lfffffFfffffflff",
 ];
-/// 台子下面的土、石头、铁墙。
+/// The soil, rock, or iron wall below the top.
 pub const T_FILL: [&str; 16] = [
     "ffffFffffffffffl",
     "fFfflffffffFffff",
@@ -724,7 +726,7 @@ pub const T_FILL: [&str; 16] = [
     "fffFffffffffffff",
     "ffffflfffffflfff",
 ];
-/// 桥：一节一节，主角走上去就一节一节炸掉。
+/// The bridge: it has sections. When the hero walks on it, the sections explode one after another.
 pub const T_BRIDGE: [&str; 16] = [
     "kkkkkkkkkkkkkkkk",
     "TTTTTTTTTTTTTTTT",

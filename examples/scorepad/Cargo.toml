@@ -3,7 +3,7 @@ name = "scorepad"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
-description = "小 app《记分板》：聚会、打牌时记分，二到六个人"
+description = "The app Score Pad: keeps score at parties and card games, for two to six players"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

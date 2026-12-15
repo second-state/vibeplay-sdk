@@ -2,7 +2,7 @@ use super::*;
 use vibeplay::full::native::set_lang;
 use vibeplay::full::Lang;
 
-/// 按一下键再松开，走 n 帧。
+/// Presses and releases a key, then runs n frames.
 fn press(g: &mut Game, k: u32) {
     g.keys.set(k);
     g.step();
@@ -17,14 +17,14 @@ fn run(g: &mut Game, n: u32) {
     }
 }
 
-/// 一个开了一局的：10 以内，第一题。
+/// A game with a started round, at the first question.
 fn asking(level: Level) -> Game {
     let mut g = Game { level, ..Default::default() };
     g.start(0);
     g
 }
 
-/// 按对的那个方向回答这道题。
+/// The direction key of answer `i`.
 fn dir(i: usize) -> u32 {
     [key::LEFT, key::UP, key::RIGHT][i]
 }
@@ -40,10 +40,10 @@ fn questions_stay_in_range_with_no_negatives() {
             if q.plus {
                 assert!(q.a + q.b <= max, "{q:?}");
             } else {
-                assert!(q.b <= q.a, "减出负数：{q:?}");
+                assert!(q.b <= q.a, "the result is negative: {q:?}");
             }
             if level == Level::Twenty {
-                assert!(q.a.max(q.answer()) > 10, "20 以内的题要过 10：{q:?}");
+                assert!(q.a.max(q.answer()) > 10, "a question within 20 must go above 10: {q:?}");
             }
         }
     }
@@ -84,8 +84,8 @@ fn a_round_has_ten_different_questions_and_rounds_differ() {
     for (i, q) in a.iter().enumerate() {
         assert!(a[i + 1..].iter().all(|p| (p.a, p.b, p.plus) != (q.a, q.b, q.plus)));
     }
-    assert_ne!(a, b, "下一局要换题");
-    // 同一个种子出同样的题：截图和测试才稳。
+    assert_ne!(a, b, "the next round must have new questions");
+    // The same seed gives the same questions: this keeps screenshots and tests stable.
     assert_eq!(a, rules::round(&mut Rng(rules::seed(1, Level::Ten, 30)), Level::Ten));
 }
 
@@ -123,7 +123,7 @@ fn a_wrong_answer_shows_the_right_one_then_moves_on() {
     assert_eq!(g.mode, Mode::Wrong);
     assert_eq!(g.stars(), 0);
     run(&mut g, 20);
-    assert_eq!(g.mode, Mode::Wrong, "要给时间看对的答案");
+    assert_eq!(g.mode, Mode::Wrong, "give the player time to see the right answer");
     run(&mut g, WRONG_FRAMES);
     assert_eq!((g.mode, g.n), (Mode::Ask, 1));
 }
@@ -139,7 +139,7 @@ fn b_goes_back_to_the_title() {
 fn ten_questions_end_the_round_and_the_best_is_kept_per_level() {
     vibeplay::erase(SAVE);
     let mut g = asking(Level::Ten);
-    // 对 7 道，错 3 道。
+    // 7 right, 3 wrong.
     for i in 0..ROUND {
         let r = g.question().right;
         press(&mut g, dir(if i < 7 { r } else { (r + 2) % 3 }));
@@ -149,7 +149,7 @@ fn ten_questions_end_the_round_and_the_best_is_kept_per_level() {
     assert_eq!(g.stars(), 7);
     assert_eq!(g.best, [Some(7), None]);
     assert!(g.new_best);
-    // 再来一次，这次只对 5 道：最好成绩还是 7。
+    // Play again, with only 5 right: the best score stays 7.
     let first = g.questions.clone();
     run(&mut g, 40);
     press(&mut g, key::A);
@@ -163,7 +163,7 @@ fn ten_questions_end_the_round_and_the_best_is_kept_per_level() {
     assert_eq!(g.stars(), 5);
     assert_eq!(g.best, [Some(7), None]);
     assert!(!g.new_best);
-    // 下次打开还在。
+    // It is still there the next time the app opens.
     let g = Game::default();
     assert_eq!(g.best, [Some(7), None]);
     assert_eq!(g.rounds, 2);
@@ -184,7 +184,7 @@ fn every_screen_fits_in_both_languages() {
             assert!(FONT.width(s) <= W as i32 - 8, "{s}");
         }
         assert!(FONT.width(lang().pick("KEEP PRACTICING!", "多练练就会了！")) * 2 <= W as i32);
-        // 最长的题：两位数减两位数。
+        // The longest question: two digits minus two digits.
         let q = Question { a: 20, b: 19, plus: false, choices: [0; 3], right: 0 };
         assert!((numbers(&format!("{} ", q.left()), INK).w + 1 + numbers("20", INK).w) * 4 <= W as i32 - 8);
         g.draw();

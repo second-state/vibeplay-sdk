@@ -3,7 +3,7 @@ name = "courier"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
-description = "游戏《疾风邮差》：横版跳跃，小邮差送急件，六关"
+description = "Gale Courier: a side-scrolling platformer. A little courier delivers urgent letters through six levels"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

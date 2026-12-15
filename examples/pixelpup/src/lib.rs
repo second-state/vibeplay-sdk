@@ -1,9 +1,11 @@
-//! 小 app《像素小狗》：一只随真的时间饿的电子宠物。
+//! The app Pixel Pup: a virtual pet that gets hungry in real time.
 //!
-//! A 喂饭（吃饭的动画和声音），B 遛狗（走一小段，开心涨）。夜里（本地 22:00 到 7:00）小狗睡觉，屋里暗，冒 Zzz。
-//! 睡着时按 A、B，小狗哼一声接着睡，什么都不变。
-//! 饱和开心随真的时间往下掉。存档记下算到了哪一刻；下次打开时把没开的时候补上，最多补 12 小时。
-//! 规则都在 `pet.rs`，收 `now`（Unix 秒），不读钟。读钟只在 `step()` 一个地方。
+//! A feeds the dog (with an animation and sound). B takes it for a short walk, which makes it happier. At night (22:00
+//! to 7:00 local time) the dog sleeps, the room is dark, and "Zzz" rises.
+//! If you press A or B when the dog sleeps, it growls and sleeps again. Nothing changes.
+//! Food and fun go down in real time. The save data records the time of the last update. The next time the app opens,
+//! it catches up on the time when it was closed, 12 hours at most.
+//! All rules are in `pet.rs`. They take `now` (Unix seconds). Only `step()` and the app start read the clock.
 
 mod art;
 pub mod pet;
@@ -17,15 +19,15 @@ use vibeplay::full::{key, lang, tone, Channel, Frame, Keys, Sprite, W};
 use vibeplay::{Time, FONT};
 
 const SAVE: &str = "pup";
-/// 吃饭的动画几帧。
+/// The length of the eating animation, in frames.
 const EAT: u32 = 150;
-/// 遛狗几帧：五秒。
+/// The length of a walk, in frames: five seconds.
 const WALK: u32 = 300;
-/// 睡着被叫醒，哼一声几帧。
+/// How many frames the dog growls after you wake it.
 const GRUMPY: u32 = 120;
-/// 「你离开了多久」挂几帧。
+/// How many frames the "you were away" message stays.
 const AWAY: u32 = 240;
-/// 屋里的小狗放大几倍，左上角在哪。
+/// How much the dog in the room is enlarged, and its top left corner.
 const K: i32 = 3;
 const DOG_X: i32 = 84;
 const DOG_Y: i32 = 54;
@@ -35,7 +37,7 @@ pub enum Mode {
     Home,
     Eat,
     Walk,
-    /// 睡着被叫，哼一声。
+    /// You woke the dog, and it growls.
     Grumpy,
 }
 
@@ -44,13 +46,13 @@ pub struct Game {
     pub keys: Keys,
     pub pet: Pet,
     pub mode: Mode,
-    /// 这个模式开始后过了几帧。
+    /// How many frames this mode has run.
     pub t: u32,
-    /// 开了以后过了几帧：动画用。
+    /// How many frames the app has run. The animations use it.
     tick: u32,
-    /// 这一帧的钟。
+    /// The clock time of this frame.
     pub now: Time,
-    /// 打开时离开了多少秒，和还要挂几帧。
+    /// How many seconds you were away when the app opened, and how many frames the message still stays.
     pub away: (i64, u32),
 }
 
@@ -61,7 +63,7 @@ impl Default for Game {
 }
 
 impl Game {
-    /// 读存档，补上没开的时候过的时间。没有存档就领养一只新的。
+    /// Reads the save data and catches up on the time the app was closed. With no save data, adopts a new dog.
     pub fn new(now: Time) -> Game {
         let mut frame = Frame::default();
         for (i, rgb) in PALETTE {
@@ -92,12 +94,12 @@ impl Game {
         self.step_at(vibeplay::now());
     }
 
-    /// 走一帧。钟从参数进来，测试里能给任何时间。
+    /// Runs one frame. The time is a parameter, so that tests can give any time.
     pub fn step_at(&mut self, now: Time) {
         self.now = now;
         self.tick += 1;
         self.t += 1;
-        // 每过一整分钟规则往前走一步，存一次。
+        // After each full minute, the rules move forward one step, and the app saves once.
         let last = self.pet.last;
         self.pet.catch_up(now.unix);
         if self.pet.last != last {
@@ -107,7 +109,7 @@ impl Game {
         if self.away.1 > 0 {
             self.away.1 -= 1;
             if any {
-                // 先按一下把「离开了多久」关掉，这一下不算喂饭遛狗。
+                // The first press only closes the "you were away" message. It does not feed or walk the dog.
                 self.away.1 = 0;
                 return;
             }
@@ -217,7 +219,7 @@ impl Game {
             f.rect(44, y + 3, 102, 8, INK);
             f.rect(45, y + 4, 100, 6, BAR_BG);
             let w = (v * 100 / pet::MAX) as i32;
-            // 低了一闪一闪：橙、粉和红换着。
+            // A low bar blinks: its own color (orange or pink) alternates with red.
             let c = if v < pet::LOW && blink { RED } else { c };
             f.rect(45, y + 4, w.max(1), 6, c);
         };
@@ -247,12 +249,12 @@ impl Game {
         let (mode, t, tick, food) = (self.mode, self.t, self.tick, self.pet.food);
         let f = &mut self.frame;
         let (wall, wall2, floor, floor2) = if night { (WALL_N, WALL2_N, FLOOR_N, FLOOR2_N) } else { (WALL, WALL2, FLOOR, FLOOR2) };
-        // 墙：竖条纹。
+        // The wall: vertical stripes.
         f.rect(0, 14, W as i32, 78, wall);
         for x in (0..W as i32).step_by(16) {
             f.rect(x, 14, 8, 78, wall2);
         }
-        // 地板：一条一条的木板。
+        // The floor: rows of boards.
         f.rect(0, 92, W as i32, 26, floor);
         for y in [99, 107] {
             f.rect(0, y, W as i32, 1, floor2);
@@ -263,7 +265,7 @@ impl Game {
             }
         }
         f.rect(0, 91, W as i32, 1, INK);
-        // 窗：白天蓝天白云，夜里月亮星星。
+        // The window: blue sky and white clouds in the day, the moon and stars at night.
         f.rect(16, 24, 48, 40, FRAME);
         f.rect(19, 27, 42, 34, if night { NIGHT } else { SKY });
         if night {
@@ -286,7 +288,7 @@ impl Game {
         }
         f.rect(39, 27, 2, 34, FRAME);
         f.rect(19, 43, 42, 2, FRAME);
-        // 窗下的垫子：夜里小狗在上面睡。
+        // The cushion below the window: the dog sleeps on it at night.
         f.rect(70, 100, 92, 10, if night { CUSHION_N } else { CUSHION });
         f.rect(72, 98, 88, 2, if night { CUSHION_N } else { CUSHION });
 
@@ -295,12 +297,12 @@ impl Game {
             let (x, y) = (DOG_X - 6, 84);
             f.blit(&dim(lying()), x, y, false);
             if mode == Mode::Grumpy {
-                // 抬起头，睁一只眼，哼一声。
+                // It raises its head, opens one eye, and growls.
                 f.blit(&dim(head(true)), x + 13 * K, y - 4 * K, false);
                 bubble(f, x + 72, 52, lang().pick("Grr...", "哼……"));
             } else {
                 f.blit(&dim(head(false)), x + 13 * K, y - K, false);
-                // Zzz 从头上往上飘。
+                // "Zzz" rises from its head.
                 for i in 0..3u32 {
                     let p = (tick + i * 40) % 120;
                     let zy = 80 - p as i32 / 2;
@@ -312,7 +314,7 @@ impl Game {
             return;
         }
 
-        // 饭碗：剩的饭跟着饱不饱，吃饭时一口一口变少。
+        // The food bowl: it is fuller when the dog is fuller. When the dog eats, the food goes down bite by bite.
         let left = if mode == Mode::Eat { 3 - (t * 4 / EAT).min(3) } else { (food / 34_000).min(3) as u32 };
         let bowl = bowl(left).scaled(2);
         if mode == Mode::Eat {
@@ -336,7 +338,7 @@ impl Game {
         let (t, tick) = (self.t as i32, self.tick);
         let f = &mut self.frame;
         f.rect(0, 14, W as i32, 104, SKY);
-        // 云最慢，树中间，草最快：远的走得慢。
+        // The clouds are slowest, the trees are faster, and the grass is fastest: things far away move slowly.
         for i in 0..3 {
             let x = (i * 97 - t / 4).rem_euclid(W as i32 + 40) - 20;
             let y = 24 + i * 9;
@@ -356,7 +358,7 @@ impl Game {
             f.rect(x + 2, 95 + (i % 3) * 2, 1, 4, GRASS2);
             f.rect(x + 7, 113 + i % 2, 3, 1, GRASS2);
         }
-        // 小狗朝右走：两张身子换着，头一点一点。
+        // The dog walks to the right: two body pictures alternate, and the head nods.
         let k = K;
         let (x, y) = (80, 110 - 16 * k);
         let step = (tick / 8).is_multiple_of(2);
@@ -386,7 +388,7 @@ impl Game {
     }
 }
 
-/// 一个对话框，左下角有个尖。
+/// A speech bubble with a point at the bottom left.
 fn bubble(f: &mut Frame, x: i32, y: i32, s: &str) {
     let w = FONT.width(s) + 8;
     f.rect(x, y, w, 16, WHITE);

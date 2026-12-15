@@ -1,9 +1,9 @@
-//! 出题的规则：只算数，不画、不发声。测试直接调这里的函数。
+//! The rules for the questions: only math, no drawing and no sound. Tests call these functions directly.
 
-/// 一局几道题。
+/// How many questions a round has.
 pub const ROUND: usize = 10;
 
-/// 难度：10 以内或 20 以内的加减法，不出负数。
+/// The level: add and subtract within 10 or within 20, with no negative numbers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Level {
     Ten,
@@ -13,7 +13,7 @@ pub enum Level {
 impl Level {
     pub const ALL: [Level; 2] = [Level::Ten, Level::Twenty];
 
-    /// 题里和答案最大是几。
+    /// The largest number in the questions and answers.
     pub fn max(self) -> u32 {
         match self {
             Level::Ten => 10,
@@ -26,7 +26,7 @@ impl Level {
     }
 }
 
-/// 一道题：`a + b` 或 `a - b`，三个选项，`right` 是对的那个在第几个（0 左、1 上、2 右）。
+/// One question: `a + b` or `a - b`, with three choices. `right` is the index of the right one (0 left, 1 up, 2 right).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Question {
     pub a: u32,
@@ -45,25 +45,25 @@ impl Question {
         }
     }
 
-    /// 等号左边：「7 + 5 =」。
+    /// The left side of the equals sign, and the sign: "7 + 5 =".
     pub fn left(&self) -> String {
         format!("{} {} {} =", self.a, if self.plus { '+' } else { '-' }, self.b)
     }
 }
 
-/// 自己的随机数（线性同余）。同一个种子每次出一样的题。
+/// Our own random numbers (linear congruential). The same seed always gives the same questions.
 pub struct Rng(pub u32);
 
 impl Rng {
-    /// 0 到 n-1。
+    /// 0 to n-1.
     pub fn below(&mut self, n: u32) -> u32 {
         self.0 = self.0.wrapping_mul(1103515245).wrapping_add(12345);
         (self.0 >> 16) % n.max(1)
     }
 }
 
-/// 一局的种子：固定的数，加上这是第几局、哪一档、在标题上等了几帧。
-/// 同样的存档和按键每次出一样的题；每开一局题都不一样。
+/// The seed of a round: a fixed number, the round number, the level, and the frames that the player waited.
+/// The same save data and key presses always give the same questions. Each new round has different questions.
 pub fn seed(rounds: u32, level: Level, wait: u32) -> u32 {
     let mut s = 0x5eed_1234u32;
     for v in [rounds, level as u32, wait] {
@@ -72,10 +72,10 @@ pub fn seed(rounds: u32, level: Level, wait: u32) -> u32 {
     s
 }
 
-/// 出一道题。
+/// Makes one question.
 pub fn question(rng: &mut Rng, level: Level) -> Question {
     let max = level.max();
-    // 20 以内那一档，和或者被减数都过 10，和 10 以内的题分得开。
+    // In the "within 20" level, the sum or the first number is above 10, so it differs from "within 10".
     let low = if level == Level::Twenty { 11 } else { 2 };
     let top = rng.below(max - low + 1) + low;
     let plus = rng.below(2) == 0;
@@ -87,7 +87,7 @@ pub fn question(rng: &mut Rng, level: Level) -> Question {
     };
     let mut q = Question { a, b, plus, choices: [0; 3], right: 0 };
     let ans = q.answer();
-    // 错的选项离对的差 1 到 3，不出 0 到 max 之外的数。
+    // The wrong choices differ from the right one by 1 to 3. They are never outside 0 to max.
     let mut near: Vec<u32> = (1..=3).flat_map(|d| [ans + d, ans.wrapping_sub(d)]).filter(|&v| v <= max).collect();
     let mut wrong = [0; 2];
     for w in &mut wrong {
@@ -101,7 +101,7 @@ pub fn question(rng: &mut Rng, level: Level) -> Question {
     q
 }
 
-/// 出一局：十道题，同一局里不出一样的题。
+/// Makes one round: ten questions, with no question two times.
 pub fn round(rng: &mut Rng, level: Level) -> Vec<Question> {
     let mut qs: Vec<Question> = Vec::with_capacity(ROUND);
     while qs.len() < ROUND {
@@ -113,7 +113,7 @@ pub fn round(rng: &mut Rng, level: Level) -> Vec<Question> {
     qs
 }
 
-/// 这一局得了 `stars` 颗，最好成绩变成多少。
+/// The new best score after a round with `stars` stars.
 pub fn better(best: Option<u8>, stars: u8) -> Option<u8> {
     Some(best.map_or(stars, |b| b.max(stars)))
 }

@@ -1,5 +1,5 @@
 /target
 **/bin/
 dist/
-# 本机开发时把 qingos-sdk 指到本地目录：.cargo/config.toml 里的 [patch]，不进仓库
+# For local development with a local qingos-sdk: the [patch] in .cargo/config.toml. It does not go into the repository.
 .cargo/config.toml

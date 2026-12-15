@@ -1,10 +1,13 @@
-//! 小 app《节拍盒》：八步的音序器。四行：底鼓、军鼓、踩镲、低音，一行八格。
+//! The app Beat Box: an 8-step sequencer. It has four rows of eight cells: kick, snare, hat, and bass.
 //!
-//! 十字键选格，A 开关一格（低音那行按 A 换音：五声音阶的六个音，再按一下关掉），B 清掉这一格。
-//! START 放或停。L1、R1 调速度（每拍几下，一步是半拍）。SELECT 换几种现成的节奏，第一种是空的。
-//! 每改一次就存：格子和速度。
+//! The D-pad picks a cell. A turns it on or off. In the bass row, A goes through the six notes of a pentatonic scale,
+//! and one more press turns the cell off. B clears the cell.
+//! START plays or stops. L1 and R1 change the tempo (beats per minute; one step is half a beat). SELECT goes through
+//! the presets. The first preset is empty.
+//! The app saves the cells and the tempo after each change.
 //!
-//! 时间全用帧数：每秒 60 帧，一步 = 3600 / (BPM × 2) 帧。不是整数时攒着余数，平均下来正好。
+//! All timing uses frames: 60 frames per second, and one step = 3600 / (BPM × 2) frames. If this is not an integer, the
+//! app keeps the remainder, so that the average is exact.
 
 #[cfg(test)]
 mod tests;
@@ -24,22 +27,23 @@ pub const BPM_MIN: u32 = 60;
 pub const BPM_MAX: u32 = 200;
 pub const BPM_STEP: u32 = 5;
 const BPM_START: u32 = 120;
-/// 一分钟的帧数。一步是半拍，所以每帧攒 `bpm * 2`，攒到这么多走一步。
+/// The frames in one minute. A step is half a beat, so each frame adds `bpm * 2`. At this total, the sequencer moves
+/// one step.
 const FRAMES_PER_MIN: u32 = 3600;
 const SAVE: &str = "pattern";
 
-/// 低音那行的音：C 大调五声音阶，C3 到 C4。格里存 1..=6，0 是关。
+/// The notes of the bass row: C major pentatonic, C3 to C4. A cell stores 1..=6, and 0 is off.
 const SCALE: [u8; 6] = [48, 50, 52, 55, 57, 60];
 const NOTE_NAMES: [&str; 6] = ["C", "D", "E", "G", "A", "c"];
 
-// 调色板的格子。
+// Palette indexes.
 const BG: u8 = 0;
 const PANEL: u8 = 1;
 const CELL: u8 = 2;
 const CELL_HEAD: u8 = 3;
 const WHITE: u8 = 4;
 const GREY: u8 = 5;
-/// 每行的颜色，后面一格是放到它时的亮色。
+/// The color of each row. The next index is the bright color for the step that plays.
 const ROW_COLOR: [u8; ROWS] = [6, 8, 10, 12];
 const INK: u8 = 14;
 const BEAT: u8 = 15;
@@ -63,13 +67,13 @@ const PALETTE: [(u8, [u8; 3]); 16] = [
     (BEAT, [120, 116, 168]),
 ];
 
-// 格子在屏上的位置。
+// The position of the grid on the screen.
 const GRID_X: i32 = 44;
 const GRID_Y: i32 = 24;
 const PITCH: i32 = 24;
 const CELL_W: i32 = 22;
 
-/// 现成的节奏：四行字，`x` 是开，数字是低音的第几个音，`.` 是关。
+/// A preset beat: four rows of text. `x` is on, a digit is the number of the bass note, and `.` is off.
 struct Preset {
     en: &'static str,
     zh: &'static str,
@@ -83,7 +87,7 @@ const PRESETS: [Preset; 4] = [
     Preset { en: "Funk", zh: "放克", rows: ["x..x..x.", "..x..x.x", "xx.xx.xx", "1.3.4.53"] },
 ];
 
-/// 一格：0 关；鼓的行 1 是开；低音那行 1..=6 是音。
+/// One cell: 0 is off. In a drum row, 1 is on. In the bass row, 1..=6 is the note.
 pub type Grid = [[u8; STEPS]; ROWS];
 
 fn preset_grid(i: usize) -> Grid {
@@ -100,12 +104,12 @@ fn preset_grid(i: usize) -> Grid {
     g
 }
 
-/// 一步有几帧（可能带小数），用来算音长：毫秒。
+/// The length of one step in milliseconds. The note lengths use it.
 pub fn step_ms(bpm: u32) -> u32 {
     FRAMES_PER_MIN * 1000 / 60 / (bpm * 2)
 }
 
-/// 存档：`B`、版本 1、速度、上次选的现成节奏、32 格。
+/// The save data: `B`, version 1, tempo, the last preset, and 32 cells.
 pub fn encode(grid: &Grid, bpm: u32, preset: usize) -> Vec<u8> {
     let mut v = vec![b'B', 1, bpm as u8, preset as u8];
     for row in grid {
@@ -114,7 +118,7 @@ pub fn encode(grid: &Grid, bpm: u32, preset: usize) -> Vec<u8> {
     v
 }
 
-/// 读存档。不对就回 None，用空的。
+/// Reads the save data. Returns None if it is not valid, and the app then starts empty.
 pub fn decode(b: &[u8]) -> Option<(Grid, u32, usize)> {
     if b.len() != 4 + ROWS * STEPS || b[0] != b'B' || b[1] != 1 {
         return None;
@@ -138,7 +142,7 @@ pub fn decode(b: &[u8]) -> Option<(Grid, u32, usize)> {
     Some((g, bpm, preset))
 }
 
-/// 底鼓：三角波往下滑。一帧换一个频率，四帧滑完。
+/// Kick: a triangle wave that slides down. Each frame has a new frequency, and the slide takes four frames.
 const KICK_HZ: [u32; 4] = [150, 100, 70, 55];
 const KICK_MS: u32 = 110;
 
@@ -151,15 +155,16 @@ pub struct Game {
     pub cur_row: usize,
     pub cur_step: usize,
     pub playing: bool,
-    /// 放到第几步。
+    /// The step that plays now.
     pub step: usize,
-    /// 攒的帧：每帧加 `bpm * 2`，满 3600 走一步。
+    /// The collected frames: each frame adds `bpm * 2`, and 3600 moves one step.
     acc: u32,
-    /// 底鼓滑到第几帧；`KICK_HZ.len()` 是滑完了。
+    /// The frame of the kick slide. `KICK_HZ.len()` means that the slide is complete.
     kick_t: usize,
-    /// 这一帧发的音调：声道、频率、毫秒、音量。测试看这个（系统那份是全进程共用的）。
+    /// The tones of this frame: channel, frequency, milliseconds, volume. Tests read this, because the whole process
+    /// shares the system's copy.
     pub out: Vec<(Channel, u32, u32, u32)>,
-    /// 一共存了几次。测试看。
+    /// How many times the app has saved. For tests.
     pub saves: u32,
     play_icon: Sprite,
     stop_icon: Sprite,
@@ -204,7 +209,7 @@ impl Game {
         self.saves += 1;
     }
 
-    /// 一格的声音。放到这一步时响，停着时按 A 也响一下给人听。
+    /// The sound of one cell. It plays when the sequencer reaches the step. When stopped, A also plays it as a preview.
     fn sound(&mut self, row: usize, v: u8) {
         if v == 0 {
             return;
@@ -221,7 +226,7 @@ impl Game {
         }
     }
 
-    /// 底鼓滑下去的一帧。
+    /// One frame of the kick slide.
     fn kick_frame(&mut self) {
         if self.kick_t < KICK_HZ.len() {
             let left = KICK_MS - (self.kick_t as u32 * 1000 / 60);
@@ -230,7 +235,8 @@ impl Game {
         }
     }
 
-    /// 放到一步：这一列亮着的格都响。军鼓和踩镲都在噪声上，同一步时只响军鼓。
+    /// Plays one step: all cells that are on in this column sound. The snare and the hat share the noise channel, so if
+    /// both are on, only the snare sounds.
     fn hit(&mut self) {
         let s = self.step;
         let col: [u8; ROWS] = std::array::from_fn(|r| self.grid[r][s]);
@@ -258,7 +264,7 @@ impl Game {
         }
     }
 
-    /// 走一帧：读键、走节拍、发声。
+    /// Runs one frame: reads the keys, moves the beat, and makes the sound.
     pub fn step(&mut self) {
         self.out.clear();
         let k = &self.keys;
@@ -271,7 +277,7 @@ impl Game {
             k.pressed(key::L1),
             k.pressed(key::R1),
         );
-        // 底鼓先滑完上一帧开的那一下，这一帧再开新的。
+        // First continue the kick that started in an earlier frame. Then this frame can start a new one.
         self.kick_frame();
         if up {
             self.cur_row = (self.cur_row + ROWS - 1) % ROWS;
@@ -334,7 +340,7 @@ impl Game {
         let l = lang();
         let f = &mut self.frame;
         f.clear(BG);
-        // 上面一条：名字、速度。
+        // The top bar: name and tempo.
         f.rect(0, 0, 240, 16, PANEL);
         f.text(&FONT, 4, 2, l.pick("BEAT BOX", "节拍盒"), WHITE);
         let bpm = format!("{} BPM", self.bpm);
@@ -346,7 +352,7 @@ impl Game {
             f.blit(&self.stop_icon, 236 - w - 11, 5, false);
         }
 
-        // 每拍一个点；放着时一个三角指着这一步。
+        // One dot for each beat. During play, a triangle points at the current step.
         for s in 0..STEPS {
             let x = GRID_X + s as i32 * PITCH;
             if s % 2 == 0 {
@@ -392,7 +398,7 @@ impl Game {
             }
         }
 
-        // 下面：现成节奏的名字，两行按键说明。
+        // Below: the name of the preset, and two lines of key help.
         let p = &PRESETS[self.preset];
         let edited = if self.grid == preset_grid(self.preset) { "" } else { l.pick(" (edited)", "（改过）") };
         let pre = format!("{} {}/{}  {}{}", l.pick("PATTERN", "节奏"), self.preset + 1, PRESETS.len(), l.pick(p.en, p.zh), edited);

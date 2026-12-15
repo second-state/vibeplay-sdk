@@ -1,4 +1,4 @@
-//! 调色板和精灵。精灵用字符画。
+//! The palette and the sprites. The sprites are character art.
 
 use vibeplay::full::Sprite;
 
@@ -43,12 +43,12 @@ pub const PALETTE: [(u8, [u8; 3]); 17] = [
 const STAR: [&str; 9] =
     ["....o....", "...oyo...", "...oyo...", "oooyyyooo", ".oyyhyyo.", "..oyyyo..", "..oyoyo..", ".oyo.oyo.", ".oo...oo."];
 
-/// 一颗星：答对一道得一颗。
+/// A star: one for each right answer.
 pub fn star() -> Sprite {
     Sprite::art(&STAR, &[('o', ORANGE), ('y', YELLOW), ('h', YELLOW_HI)])
 }
 
-/// 还没得的星：灰的空心。
+/// A star that the player does not have yet: gray and hollow.
 pub fn star_empty() -> Sprite {
     Sprite::art(
         &["....g....", "...g.g...", "...g.g...", "gggg.gggg", ".g.....g.", "..g...g..", "..g.g.g..", ".g.g.g.g.", ".gg...gg."],
@@ -56,7 +56,7 @@ pub fn star_empty() -> Sprite {
     )
 }
 
-/// 主角「星星」：带笑脸的大星星。`blink` 时闭眼。
+/// The main character: a big star with a smile. `blink` closes its eyes.
 pub fn buddy(blink: bool) -> Sprite {
     let (e1, e2) = if blink { ("..oyyyyyyyyyo..", "..oyiiyyyiiyo..") } else { ("..oyyiyyyiyyo..", "..oyyiyyyiyyo..") };
     Sprite::art(
@@ -82,7 +82,8 @@ pub fn buddy(blink: bool) -> Sprite {
     )
 }
 
-/// 大数字和算式记号，5×7 的字符画。自带的字里 0 中间有一道斜线，孩子容易看成别的，所以自己画。
+/// Big digits and math signs, 5×7 character art. The built-in font has a slash in the 0, and children can read it as
+/// something else. Thus the app draws its own digits.
 const DIGITS: [(char, [&str; 7]); 15] = [
     ('0', [".xxx.", "xx.xx", "xx.xx", "xx.xx", "xx.xx", "xx.xx", ".xxx."]),
     ('1', ["..xx.", ".xxx.", "..xx.", "..xx.", "..xx.", "..xx.", ".xxxx"]),
@@ -101,7 +102,8 @@ const DIGITS: [(char, [&str; 7]); 15] = [
     ('?', [".xxx.", "xx.xx", "...xx", "..xx.", "..xx.", ".....", "..xx."]),
 ];
 
-/// 一串大数字画成一张精灵（颜色格 `c`），字之间空一格，空格占一格。再 `scaled` 放大。
+/// Draws a string of big digits as one sprite (palette index `c`). There is one empty column between characters, and a
+/// space is one column wide. Use `scaled` to make it larger.
 pub fn numbers(s: &str, c: u8) -> Sprite {
     let mut rows = vec![String::new(); 7];
     for (i, ch) in s.chars().enumerate() {

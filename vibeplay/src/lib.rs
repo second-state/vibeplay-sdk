@@ -1,4 +1,4 @@
-//! VibePlay 写游戏和小 app 的库。它们都是 QingOS 上的一个整屏 app：240×160、256 色、每秒 60 帧。
+//! The VibePlay library to write games and small apps. Each one is a full-screen app on QingOS: 240×160, 256 colors, 60 frames a second.
 //!
 //! ```ignore
 //! use vibeplay::full::{Frame, Keys};
@@ -15,11 +15,11 @@
 //! });
 //! ```
 //!
-//! - [`full`]：画面（`Frame`）、按键（`Keys`）、音调（`tone`）、精灵、地图块、镜头、音乐。
-//! - [`FONT`]：自带的点阵字，中文英文都有。
-//! - [`save`]、[`load`]：存档。存在掌机上这个游戏自己的地方。
-//! - [`now`]：现在的本地时间，时钟、宠物这种 app 用。
-//! - [`main!`]：游戏的入口。每帧调一次你交给 `app.every` 的函数。
+//! - [`full`]: the screen (`Frame`), keys (`Keys`), tones (`tone`), sprites, tile maps, camera, music.
+//! - [`FONT`]: the built-in bitmap font, with English and Chinese.
+//! - [`save`], [`load`]: saves. They stay on the handheld, in a place for this game only.
+//! - [`now`]: the local time now, for apps such as clocks and pets.
+//! - [`main!`]: the entry point of the game. It calls the function that you give to `app.every` once each frame.
 
 pub use qapp::full;
 pub use qapp::main;
@@ -27,25 +27,25 @@ pub use qapp::main;
 mod font;
 mod time;
 pub use time::{now, Time};
-/// 自带的点阵字：12 像素高，ASCII 和 GB2312 的全部字（缝合像素字体，OFL-1.1）。`frame.text(&FONT, x, y, "字", 颜色)`。
+/// The built-in bitmap font: 12 pixels high, with ASCII and all characters of GB2312 (Fusion Pixel Font, OFL-1.1). `frame.text(&FONT, x, y, "text", color)`.
 pub use font::FONT;
 
-/// 存一份档。`name` 是一个文件名（没有斜杠，不以 `.` 开头）。
+/// Write a save. `name` is a file name (no slash, and it does not start with `.`).
 pub fn save(name: &str, bytes: &[u8]) -> bool {
     qapp::host::data_write(name, bytes).is_ok()
 }
 
-/// 读一份档。没有回 None。
+/// Read a save. Returns None if there is none.
 pub fn load(name: &str) -> Option<Vec<u8>> {
     qapp::host::data_read(name)
 }
 
-/// 删一份档。
+/// Delete a save.
 pub fn erase(name: &str) -> bool {
     qapp::host::data_delete(name).is_ok()
 }
 
-/// 记一行日志：`vibeplay run` 印在终端里，掌机上进系统日志。
+/// Write a line to the log. `vibeplay run` prints it in the terminal. On the handheld, it goes to the system log.
 pub fn log(s: &str) {
     qapp::host::log(s)
 }

@@ -1,6 +1,6 @@
 use super::*;
 
-/// 按一下键：这一帧按着，下一帧松开。
+/// Presses a key: down in this frame, up in the next.
 fn press(g: &mut Game, k: u32) {
     g.keys.set(k);
     g.step();
@@ -8,13 +8,13 @@ fn press(g: &mut Game, k: u32) {
     g.step();
 }
 
-/// 一个空的：先清掉存档。
+/// An empty game: erases the save data first.
 fn empty() -> Game {
     vibeplay::erase(SAVE);
     Game::default()
 }
 
-/// 放起来，记下每一步开头在第几帧（从按 START 那一帧算 0）。
+/// Starts play and records the frame where each step starts (the frame of the START press is 0).
 fn step_frames(bpm: u32, frames: u32) -> Vec<(u32, usize)> {
     let mut g = empty();
     g.bpm = bpm;
@@ -38,7 +38,7 @@ fn steps_at_120_bpm_are_15_frames() {
     let frames: Vec<u32> = at.iter().map(|a| a.0).collect();
     assert_eq!(frames, [0, 15, 30, 45, 60, 75, 90, 105, 120]);
     let steps: Vec<usize> = at.iter().map(|a| a.1).collect();
-    assert_eq!(steps, [0, 1, 2, 3, 4, 5, 6, 7, 0], "八步以后回到头");
+    assert_eq!(steps, [0, 1, 2, 3, 4, 5, 6, 7, 0], "after eight steps, it goes back to the start");
 }
 
 #[test]
@@ -51,12 +51,12 @@ fn steps_at_90_and_150_bpm() {
 
 #[test]
 fn uneven_tempo_averages_out() {
-    // 140 BPM：一步 12.857 帧。一圈八步要 102.86 帧，七步正好 90 帧。
+    // 140 BPM: one step is 12.857 frames. Eight steps take 102.86 frames, and seven steps take exactly 90 frames.
     let at = step_frames(140, 200);
     assert_eq!(at[7].0, 90);
     for w in at.windows(2) {
         let d = w[1].0 - w[0].0;
-        assert!(d == 12 || d == 13, "隔 {d} 帧");
+        assert!(d == 12 || d == 13, "{d} frames apart");
     }
 }
 
@@ -67,7 +67,7 @@ fn a_toggles_drums_and_cycles_bass_notes() {
     assert_eq!(g.grid[KICK][0], 1);
     press(&mut g, key::A);
     assert_eq!(g.grid[KICK][0], 0);
-    // 上一格绕到最下面一行：低音。
+    // Up from the top row wraps to the bottom row: bass.
     press(&mut g, key::UP);
     assert_eq!(g.cur_row, BASS);
     let mut seen = vec![];
@@ -78,7 +78,7 @@ fn a_toggles_drums_and_cycles_bass_notes() {
     assert_eq!(seen, [1, 2, 3, 4, 5, 6, 0]);
     press(&mut g, key::A);
     press(&mut g, key::B);
-    assert_eq!(g.grid[BASS][0], 0, "B 清掉");
+    assert_eq!(g.grid[BASS][0], 0, "B clears the cell");
 }
 
 #[test]
@@ -97,12 +97,12 @@ fn playing_sounds_the_right_channels() {
     g.grid = preset_grid(1);
     g.keys.set(key::START);
     g.step();
-    // 第 0 步：底鼓、踩镲、低音 C3。
+    // Step 0: kick, hat, and bass C3.
     assert_eq!(g.out, [(Channel::Triangle, 150, 110, 100), (Channel::Noise, 16000, 25, 35), (Channel::Square1, 131, 200, 35)]);
     g.keys.set(0);
     g.step();
-    assert_eq!(g.out, [(Channel::Triangle, 100, 94, 100)], "底鼓往下滑");
-    // 走到第 2 步：军鼓和踩镲同一步，只响军鼓。
+    assert_eq!(g.out, [(Channel::Triangle, 100, 94, 100)], "the kick slides down");
+    // Go to step 2: the snare and the hat are on the same step, and only the snare sounds.
     for _ in 0..29 {
         g.step();
     }
@@ -133,7 +133,7 @@ fn tempo_is_clamped_and_saved() {
     assert_eq!(g.bpm, BPM_MIN);
     let s = g.saves;
     press(&mut g, key::L1);
-    assert_eq!(g.saves, s, "到头了不再存");
+    assert_eq!(g.saves, s, "no save when the tempo is already at the limit");
 }
 
 #[test]
@@ -169,10 +169,10 @@ fn bad_saves_are_ignored() {
     let mut b = encode(&preset_grid(3), 120, 3);
     assert_eq!(decode(&b), Some((preset_grid(3), 120, 3)));
     b[2] = 250;
-    assert!(decode(&b).is_none(), "速度出界");
+    assert!(decode(&b).is_none(), "the tempo is out of range");
     let mut b = encode(&preset_grid(0), 120, 0);
     b[4] = 2;
-    assert!(decode(&b).is_none(), "鼓的格只能是 0 或 1");
+    assert!(decode(&b).is_none(), "a drum cell can only be 0 or 1");
 }
 
 #[test]

@@ -2,7 +2,7 @@ use super::*;
 use vibeplay::full::native::set_lang;
 use vibeplay::full::Lang;
 
-/// 2026-11-14（星期六）hh:mm:ss，UTC。
+/// 2026-11-14 (Saturday) hh:mm:ss, UTC.
 fn at(h: i64, m: i64, s: i64) -> Time {
     Time::at(1_794_614_400 + h * 3600 + m * 60 + s, 0)
 }
@@ -29,13 +29,13 @@ fn twenty_four_hours_pads_with_zero() {
 
 #[test]
 fn twelve_hours_midnight_and_noon() {
-    // 零点是 12 AM，中午是 12 PM。
+    // Midnight is 12 AM, and noon is 12 PM.
     assert_eq!(digits(0, 0, true), ("1200".into(), Some(Half::Am)));
     assert_eq!(digits(0, 59, true), ("1259".into(), Some(Half::Am)));
     assert_eq!(digits(11, 59, true), ("1159".into(), Some(Half::Am)));
     assert_eq!(digits(12, 0, true), ("1200".into(), Some(Half::Pm)));
     assert_eq!(digits(12, 30, true), ("1230".into(), Some(Half::Pm)));
-    // 1 到 9 点前面空着，不写 0。
+    // From 1 to 9 o'clock, the first position is empty. It does not show 0.
     assert_eq!(digits(1, 5, true), (" 105".into(), Some(Half::Am)));
     assert_eq!(digits(13, 0, true), (" 100".into(), Some(Half::Pm)));
     assert_eq!(digits(22, 10, true), ("1010".into(), Some(Half::Pm)));
@@ -60,7 +60,7 @@ fn date_line_in_both_languages() {
     assert_eq!(date_line(&at(9, 0, 0)), "Saturday, Nov 14");
     set_lang(Lang::Zh);
     assert_eq!(date_line(&at(9, 0, 0)), "11月14日 星期六");
-    // 过了零点是下一天，星期日。
+    // After midnight it is the next day, Sunday.
     assert_eq!(date_line(&at(24, 0, 0)), "11月15日 星期日");
     set_lang(Lang::En);
     assert_eq!(date_line(&at(24, 0, 0)), "Sunday, Nov 15");
@@ -68,7 +68,7 @@ fn date_line_in_both_languages() {
 
 #[test]
 fn every_character_is_in_the_font() {
-    // 漏了的字会画成空心框。把所有会出的字都查一遍。
+    // A missing glyph is drawn as an empty box. Check all characters that can appear.
     let mut all = String::new();
     for d in 0..7 {
         for m in 1..=12 {
@@ -99,7 +99,7 @@ fn every_character_is_in_the_font() {
     }
     set_lang(Lang::En);
     for c in all.chars() {
-        assert!(FONT.glyph(c).is_some(), "字库里没有「{c}」");
+        assert!(FONT.glyph(c).is_some(), "the font has no glyph for '{c}'");
     }
 }
 
@@ -113,7 +113,7 @@ fn a_toggles_twelve_hours_and_it_is_saved() {
     assert_eq!(g.toast.map(|t| t.0), Some(Toast::Hours));
     let saved = vibeplay::load(SAVE).unwrap();
     assert_eq!(saved[0], g.h12 as u8);
-    // 按住不算再按一次。
+    // A held key does not count as a new press.
     g.keys.set(key::A);
     g.step(&at(9, 0, 0));
     assert_eq!(g.h12, !before);
@@ -167,7 +167,7 @@ fn the_help_goes_away_by_itself() {
 
 #[test]
 fn the_same_frame_draws_the_same_pixels() {
-    // 鱼只看帧数：同一帧、同一时间画出来一样，截图才稳。
+    // The fish use only the frame count: the same frame and time give the same picture, so screenshots are stable.
     let draw = |hour| {
         let mut g = Game { theme: 0, h12: false, ..Game::default() };
         for _ in 0..500 {

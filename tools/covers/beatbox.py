@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""画《节拍盒》的封面：96×80 的像素画，写到 examples/beatbox/assets/cover.png。
+"""Draw the cover of beatbox: 96×80 pixel art, saved as examples/beatbox/assets/cover.png.
 
-照 tools/game-covers.py 的画法：一个像素一个像素画，颜色照 app 里的调色板。封面上不写字。
+The method is the same as in tools/game-covers.py: the code draws each pixel, with the colors of the palette in the app. There is no text on the cover.
 
     python3 tools/covers/beatbox.py
 """
@@ -15,10 +15,10 @@ W, H = 96, 80
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "examples" / "beatbox" / "assets" / "cover.png"
 
-# 4×4 的有序抖动表。
+# A 4×4 ordered dither table.
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
-# 颜色和 src/lib.rs 的调色板一样。
+# The same colors as the palette in src/lib.rs.
 BG = "#121022"
 PANEL = "#221e3c"
 CELL = "#303054"
@@ -27,7 +27,7 @@ WHITE = "#f8f8f0"
 ROW = ["#e85448", "#f4c438", "#50c8e8", "#70d870"]
 ROW_HI = ["#ffaa96", "#ffec96", "#b4f0ff", "#c4ffb4"]
 
-# 一段节奏：和「摇滚」那个现成的一样。
+# A beat: the same as the "Rock" preset.
 PATTERN = ["x...x.x.", "..x...x.", "xxxxxxxx", "x..x.x.x"]
 HEAD_STEP = 4
 
@@ -66,7 +66,7 @@ class Canvas:
 
 
 def speaker(c, cx, cy):
-    """一个圆喇叭：外圈深、里面一圈圈。"""
+    """A round speaker: a dark outer ring with rings inside."""
     for y in range(cy - 9, cy + 10):
         for x in range(cx - 9, cx + 10):
             d = math.hypot(x - cx, y - cy)
@@ -81,7 +81,7 @@ def speaker(c, cx, cy):
 
 
 def note(c, x, y, col):
-    """一个八分音符：头 3×2，杆 4 高，尾巴一点。"""
+    """An eighth note: a 3×2 head, a stem 4 pixels high, a small flag."""
     c.rect(x, y + 4, 3, 2, col)
     c.rect(x + 2, y, 1, 4, col)
     c.set(x + 3, y + 1, col)
@@ -91,17 +91,17 @@ def note(c, x, y, col):
 def main():
     c = Canvas(BG)
     c.gradient(0, H, ["#0c0a1c", "#161430", "#241e48"])
-    # 盒子：一块圆角的面板。
+    # The box: a panel with round corners.
     bx, by, bw, bh = 4, 18, 88, 58
     c.rect(bx + 1, by, bw - 2, bh, PANEL)
     c.rect(bx, by + 1, bw, bh - 2, PANEL)
     c.rect(bx + 1, by + 1, bw - 2, 1, "#3a3462")
-    # 上面两个喇叭，中间一排小灯。
+    # Two speakers at the top, with a row of small lights between them.
     speaker(c, 18, 12)
     speaker(c, 78, 12)
     for i in range(5):
         c.rect(36 + i * 5, 10, 3, 3, ROW[i % 4] if i != 2 else WHITE)
-    # 格子：八列四行，一格 8 像素。放到第 5 列，那一列亮。
+    # The grid: eight columns and four rows, 8 pixels for each cell. The beat is at column 5, which is bright.
     gx, gy = 9, 24
     for r, row in enumerate(PATTERN):
         for s, ch in enumerate(row):
@@ -115,11 +115,11 @@ def main():
             c.rect(x, y, 8, 10, col)
             if on:
                 c.rect(x, y, 8, 1, ROW_HI[r])
-    # 指着这一列的小三角。
+    # The small triangle that points at this column.
     tx = gx + HEAD_STEP * 10 + 4
     for i in range(3):
         c.rect(tx - 3 + i, 20 + i, 6 - 2 * i, 1, WHITE)
-    # 光标：白框框住一格。
+    # The cursor: a white frame around one cell.
     cx, cy = gx + 2 * 10 - 1, gy + 3 * 12 - 1
     for x in range(cx, cx + 10):
         c.set(x, cy, WHITE)
@@ -127,12 +127,12 @@ def main():
     for y in range(cy, cy + 12):
         c.set(cx, y, WHITE)
         c.set(cx + 9, y, WHITE)
-    # 飘出来的音符。
+    # Notes that float out.
     note(c, 4, 2, ROW_HI[1])
     note(c, 88, 1, ROW_HI[2])
     note(c, 44, 0, ROW_HI[3])
     c.save(OUT)
-    print(f"{OUT.relative_to(ROOT)}：{W}×{H}")
+    print(f"{OUT.relative_to(ROOT)}: {W}×{H}")
 
 
 if __name__ == "__main__":

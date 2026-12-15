@@ -1,5 +1,5 @@
-//! 网页版：一个单独的 HTML 文件，游戏的 .wasm 和素材都塞在里面。双击就能玩，也能发给别人、放到网上。
-//! 宿主在 web/player.js：画面、按键、合成器、存档照着掌机做。
+//! The web version: one HTML file that holds the .wasm and the assets of the game. Double-click it to play, send it to other people, or put it on the web.
+//! The host is web/player.js: its screen, keys, synthesizer and saves work the same way as on the handheld.
 
 use crate::game::Game;
 use crate::pick;
@@ -22,12 +22,12 @@ fn b64(bytes: &[u8]) -> String {
     out
 }
 
-/// HTML 里的字：标题里的 `<`、`&` 换掉。
+/// Text in HTML: escape `<` and `&` in the title.
 fn escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-/// 出一个网页版。回 HTML。
+/// Make a web version. Returns the HTML.
 pub fn page(dir: &Path) -> Result<String> {
     let g = Game::open(dir)?;
     if !g.m.frame.is_empty() {
@@ -47,12 +47,12 @@ pub fn page(dir: &Path) -> Result<String> {
     }
     let title = g.m.title_in("en").to_string();
     let data = serde_json::json!({ "name": g.m.name, "title": { "en": title, "zh": g.m.title_in("zh") }, "wasm": b64(&wasm), "assets": assets });
-    // JSON 放进 <script>：`</` 换成 `<\/`，不会提前把 script 关上。
+    // JSON inside <script>: change `</` to `<\/`, so it cannot close the script early.
     let data = data.to_string().replace("</", "<\\/");
     Ok(PAGE.replace("{{title}}", &escape(&title)).replace("{{data}}", &data).replace("{{player}}", PLAYER))
 }
 
-/// 不带游戏的网页版：打开时按地址里的 `?pkg=` 拉一个 .vp 再玩。集市的网页用它。
+/// The web version with no game: when it opens, it gets a .vp from `?pkg=` in the address, then plays it. The Market web page uses it.
 pub fn remote_page() -> String {
     PAGE.replace("{{title}}", "VibePlay")
         .replace("<script>window.VP = {{data}};</script>", "")
@@ -65,8 +65,8 @@ mod tests {
     fn the_remote_page_waits_for_a_package() {
         let p = super::remote_page();
         assert!(p.contains("id=\"vp-player\"") && p.contains("?pkg="));
-        assert!(!p.contains("{{"), "模板里的空都填上了");
-        assert!(!super::PLAYER.contains("</script"), "player.js 放进 <script> 里不能提前关上");
+        assert!(!p.contains("{{"), "all placeholders in the template are filled");
+        assert!(!super::PLAYER.contains("</script"), "player.js must not close the <script> that holds it");
     }
 
     #[test]

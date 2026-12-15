@@ -1,15 +1,17 @@
-//! 二十关的地图和每关的敌人。地图都是自己画的。
+//! The maps of the twenty stages and the enemies of each stage. We drew all the maps ourselves.
 //!
-//! 一关 10×10 个字符，一个字符是 16×16 像素的一块（四个 8 像素的小格）：
-//! `.` 空地　`#` 砖墙　`<` `>` `^` `v` 左、右、上、下半块砖墙
-//! `@` 钢墙　`l` `r` `t` `b` 左、右、上、下半块钢墙
-//! `~` 水　`%` 草丛　`-` 冰
+//! A stage is 10x10 characters. One character is a block of 16x16 pixels (four cells of 8 pixels):
+//! `.` open ground  `#` brick wall  `<` `>` `^` `v` left, right, top and bottom half of a brick wall
+//! `@` steel wall  `l` `r` `t` `b` left, right, top and bottom half of a steel wall
+//! `~` water  `%` grass  `-` ice
 //!
-//! 最下面一行中间两块（营地和它外面一圈砖）由代码盖上，写什么都一样。
-//! 这几块要能走（单元测试查）：左上、上面中间、右上三个敌人出口，营地左边（一号车）和右边（二号车，留给双人）。
+//! The code overwrites the two middle blocks of the last row (the camp and its brick ring), so their characters do not
+//! matter.
+//! These blocks must be open (a unit test checks them): the three enemy gates at the top left, top middle and top
+//! right, and the blocks to the left of the camp (player 1) and to the right (player 2, for a future two-player mode).
 
 pub const LEVELS: [[&str; 10]; 20] = [
-    // 1 一排排砖
+    // 1 Rows of bricks
     [
         "..........", //
         ".#.#..#.#.",
@@ -22,7 +24,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         ".#.#..#.#.",
         ".#......#.",
     ],
-    // 2 草里有钢
+    // 2 Steel in the grass
     [
         "...@..@...", //
         ".%.@..@.%.",
@@ -35,7 +37,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         ".#.#..#.#.",
         ".#......#.",
     ],
-    // 3 两条河
+    // 3 Two rivers
     [
         "...#..#...", //
         ".#.#..#.#.",
@@ -48,7 +50,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         ".#.#..#.#.",
         ".#......#.",
     ],
-    // 4 冰场
+    // 4 The ice field
     [
         "..........", //
         ".--#..#--.",
@@ -61,7 +63,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         ".--#..#--.",
         ".--....--.",
     ],
-    // 5 钢的迷宫
+    // 5 The steel maze
     [
         "..@....@..", //
         ".#@.##.@#.",
@@ -74,7 +76,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         ".###..###.",
         ".#......#.",
     ],
-    // 6 林子
+    // 6 The woods
     [
         "%%%....%%%", //
         "%#%.##.%#%",
@@ -87,7 +89,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         "%#%....%#%",
         "%%%....%%%",
     ],
-    // 7 斜着的砖
+    // 7 Diagonal bricks
     [
         "...#..#...", //
         "..#....#..",
@@ -100,7 +102,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         "..#....#..",
         ".#......#.",
     ],
-    // 8 中间一座堡
+    // 8 A fort in the middle
     [
         "..........", //
         ".@@@..@@@.",
@@ -113,7 +115,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         ".@@#..#@@.",
         "..#....#..",
     ],
-    // 9 水道和冰
+    // 9 Waterways and ice
     [
         "..........", //
         "~~.#..#.~~",
@@ -126,7 +128,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         "~~.#..#.~~",
         "..........",
     ],
-    // 10 钢的横线
+    // 10 Horizontal lines of steel
     [
         "..#....#..", //
         "@.#.@@.#.@",
@@ -139,7 +141,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         "..#....#..",
         "@.#....#.@",
     ],
-    // 11 草和水
+    // 11 Grass and water
     [
         "..%....%..", //
         ".%%~..~%%.",
@@ -152,7 +154,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         ".#.%..%.#.",
         "...%..%...",
     ],
-    // 12 满是砖
+    // 12 Bricks everywhere
     [
         "...#..#...", //
         "#.##..##.#",
@@ -165,7 +167,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         "#.##..##.#",
         "#........#",
     ],
-    // 13 钢的十字
+    // 13 The steel cross
     [
         "..@....@..", //
         ".@@@..@@@.",
@@ -178,7 +180,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         ".#..%%..#.",
         ".#......#.",
     ],
-    // 14 冰上有钢
+    // 14 Steel on the ice
     [
         "..........", //
         ".@------@.",
@@ -191,7 +193,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         ".@--..--@.",
         "..........",
     ],
-    // 15 护城河
+    // 15 The moat
     [
         "..........", //
         ".~~~..~~~.",
@@ -204,7 +206,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         ".~~~..~~~.",
         "..........",
     ],
-    // 16 之字
+    // 16 The zigzag
     [
         "..#....#..", //
         "..#.##.#..",
@@ -217,7 +219,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         ".#....#...",
         ".#......#.",
     ],
-    // 17 草海
+    // 17 The sea of grass
     [
         "%%%%..%%%%", //
         "%@%%..%%@%",
@@ -230,7 +232,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         "%%%#..#%%%",
         "%%%....%%%",
     ],
-    // 18 钢的走廊
+    // 18 The steel corridor
     [
         "..@....@..", //
         "@.@.##.@.@",
@@ -243,7 +245,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         "@.#....#.@",
         "@.#....#.@",
     ],
-    // 19 砖里包钢
+    // 19 Steel inside bricks
     [
         "...#..#...", //
         ".####.###.",
@@ -256,7 +258,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
         ".#@#..#@#.",
         ".##....##.",
     ],
-    // 20 最后一关
+    // 20 The last stage
     [
         "..........", //
         ".@@~..~@@.",
@@ -271,7 +273,7 @@ pub const LEVELS: [[&str; 10]; 20] = [
     ],
 ];
 
-/// 每关二十辆敌车里各几辆：普通、快车、炮车、重甲。
+/// How many of the twenty enemy tanks of each stage are of each kind: basic, fast, power, armor.
 pub const MIXES: [[u8; 4]; 20] = [
     [18, 2, 0, 0],
     [14, 4, 0, 2],

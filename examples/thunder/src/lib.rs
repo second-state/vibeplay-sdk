@@ -1,13 +1,18 @@
-//! 游戏《雷霆突击》：横版射击。角色、关卡、画面、音乐都是自己做的。
+//! The game Thunder Strike: a run-and-gun shooter. We made all the characters, stages, graphics, and music.
 //!
-//! 两个突击队员（雷、霆，开局选一个）一路往前打：丛林、瀑布（竖着往上爬）、雪原、要塞，每关最后一个大怪。
-//! 十字键走和瞄（八个方向），B 开枪，A 跳（跳起来翻跟头）。在地上按下趴下，按下加 A 从台子上跳下去。
-//! 在水里按下潜水，这时打不着你，你也开不了枪。START 开始、暂停。
+//! Two commandos (Bolt and Storm; you select one at the start) fight through Jungle, Waterfall (a vertical climb),
+//! Snowfield, and Fortress. Each stage ends with a boss.
+//! The D-pad walks and aims (eight directions), B shoots, and A jumps (with a somersault).
+//! On the ground, DOWN lies prone. DOWN + A drops through a ledge.
+//! In water, DOWN dives: nothing can hit you, but you cannot shoot. START starts and pauses the game.
 //!
-//! 挨一下就倒，倒了丢掉手里的枪。打下飞过去的补给舱、打坏一开一关的地堡，掉勋章：
-//! S 散弹（一次五发，扇形）、M 机枪（按住连发）、L 激光（穿过敌人）、F 火球（转着圈往前）、R 子弹快、B 护盾（一阵子不怕打）。
+//! One hit puts you down, and you lose your gun. Medals drop when you shoot down a supply pod that flies past,
+//! or destroy a pillbox that opens and closes:
+//! S spread gun (five bullets in a fan), M machine gun (continuous fire while you hold B), L laser (goes through enemies),
+//! F fireball (flies forward in circles), R rapid (faster bullets), B barrier (nothing hurts you for a time).
 //!
-//! 位置和速度用 1/256 像素的整数（`FX`），随机数是自己的整数随机，同样的按键每次跑出来一样。
+//! Positions and speeds are integers in 1/256 pixel (`FX`). The random numbers come from our own integer generator.
+//! Thus the same key input always gives the same result.
 
 mod art;
 mod levels;
@@ -19,49 +24,49 @@ use levels::LEVELS;
 use vibeplay::full::{key, lang, tone_wav, Channel, Frame, Keys, Music, Sprite, H, W};
 use std::sync::Mutex;
 
-/// 一个像素是 256 份。
+/// One pixel is 256 units.
 const FX: i32 = 256;
-/// 一格 16 像素。
+/// One tile is 16 pixels.
 const T: i32 = 16;
 
-// 主角的手感（1/256 像素每帧）。
+// The feel of the hero (1/256 pixel per frame).
 const WALK: i32 = 288;
 const JUMP_V: i32 = 1152;
 const GRAV: i32 = 64;
 const MAX_FALL: i32 = 1280;
-/// 主角的身子：10×22。
+/// The body of the hero: 10x22.
 const HW: i32 = 10;
 const HH: i32 = 22;
-/// 倒下以后多久接着来、接着来以后多久不怕打。
+/// The time from a knockdown to the respawn, then the safe time after the respawn.
 const DEAD_TIME: u32 = 100;
 const SAFE_TIME: u32 = 120;
 const BARRIER_TIME: u32 = 1200;
-/// 一开始几条命（不算正在用的这条）、能接着打几次。
+/// The number of lives at the start (without the life in use), and the number of continues.
 const LIVES: u32 = 2;
 const CONTINUES: u32 = 3;
-/// 存档：开到第几关、最高分。
+/// The save data: the highest unlocked stage and the high score.
 const SAVE: &str = "progress";
 
-// ---------- 地图块 ----------
+// ---------- Tiles ----------
 pub const EMPTY: u8 = 0;
 pub const ROCK: u8 = 1;
 pub const LEDGE: u8 = 2;
 pub const BRIDGE: u8 = 3;
 pub const POOL: u8 = 4;
 pub const NOZZLE: u8 = 5;
-/// 炮台、地堡占着的格：实心，打坏了变回石头或空地。
+/// The tiles of the turrets and the pillboxes: solid. When destroyed, they become rock or empty space.
 pub const TURRET_T: u8 = 6;
 pub const PILL_T: u8 = 7;
 
 pub fn solid(t: u8) -> bool {
     matches!(t, ROCK | NOZZLE | TURRET_T | PILL_T)
 }
-/// 只从上面挡的格：台子、桥。
+/// The tiles that block only from above: ledges and bridges.
 pub fn floor(t: u8) -> bool {
     matches!(t, LEDGE | BRIDGE)
 }
 
-/// 64 个方向里第 0 到 16 个的正弦（乘 256）：0 是右，16 是下，32 是左，48 是上。
+/// The sines of directions 0 to 16 out of 64 (times 256): 0 is right, 16 is down, 32 is left, 48 is up.
 const SIN: [i32; 17] = [0, 25, 50, 74, 98, 121, 142, 162, 181, 198, 213, 226, 237, 245, 251, 255, 256];
 
 fn sin64(a: i32) -> i32 {
@@ -74,12 +79,12 @@ fn sin64(a: i32) -> i32 {
     }
 }
 
-/// 第 `a` 个方向、速度 `v`：(vx, vy)。
+/// The velocity for direction `a` and speed `v`: (vx, vy).
 fn dir(a: i32, v: i32) -> (i32, i32) {
     (sin64(a + 16) * v / 256, sin64(a) * v / 256)
 }
 
-/// 从 (dx, dy) 看过去最近的方向（64 个里挑，`step` 个一档）。
+/// The direction nearest to the vector (dx, dy) (one of 64, in steps of `step`).
 fn angle_to(dx: i32, dy: i32, step: i32) -> i32 {
     let mut best = (i64::MIN, 0);
     let mut a = 0;
@@ -101,7 +106,7 @@ fn px(v: i32) -> i32 {
     v.div_euclid(FX)
 }
 
-// ---------- 枪 ----------
+// ---------- Guns ----------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Weapon {
@@ -122,7 +127,7 @@ impl Weapon {
             Weapon::Fire => 'F',
         }
     }
-    /// 按住多少帧打一发、屏上最多几发。
+    /// The number of frames between shots while you hold B, and the maximum number of shots on the screen.
     fn rate(self) -> (u32, usize) {
         match self {
             Weapon::Normal => (14, 4),
@@ -141,7 +146,7 @@ impl Weapon {
     }
 }
 
-/// 主角打出去的一发。x、y 是中心（1/256 像素）。
+/// One shot from the hero. x and y are the center (1/256 pixel).
 #[derive(Debug, Clone)]
 pub struct Shot {
     pub x: i32,
@@ -149,24 +154,24 @@ pub struct Shot {
     pub vx: i32,
     pub vy: i32,
     pub kind: Weapon,
-    /// 火球转圈的中心和转到第几格。
+    /// The center of the fireball circle, and the step in the circle.
     base: (i32, i32),
     phase: i32,
-    /// 激光已经打过的敌人：一发只打一个人一次。
+    /// The enemies that the laser already hit: one shot hits each enemy only once.
     hit: Vec<u32>,
     pub gone: bool,
 }
 
-/// 敌人打出来的东西。
+/// The things that the enemies shoot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EKind {
-    /// 普通子弹：直着飞。
+    /// A normal bullet: flies straight.
     Bullet,
-    /// 炮弹、手雷：有重力，落地炸开。
+    /// A shell or a grenade: gravity pulls it, and it explodes when it lands.
     Shell,
-    /// 大怪吐的火球：大一点。
+    /// A fireball from a boss: a little larger.
     Ball,
-    /// 机器人扔的炸弹：弹三下再炸。
+    /// A bomb from the robot: bounces three times, then explodes.
     Bomb,
 }
 
@@ -181,28 +186,28 @@ pub struct EShot {
     pub gone: bool,
 }
 
-// ---------- 敌人 ----------
+// ---------- Enemies ----------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// 从画面边上跑出来的兵。
+    /// A soldier that runs in from the screen edge.
     Runner,
-    /// 端枪站着的兵。
+    /// A soldier that stands with a gun.
     Rifle,
-    /// 躲在沙袋后面，一会儿站起来打一枪。
+    /// Hides behind sandbags, and stands up at intervals to shoot once.
     Hider,
-    /// 蹲在沙袋后面扔手雷。
+    /// Squats behind sandbags and throws grenades.
     Lobber,
     Turret,
     Pillbox,
-    /// 飞过去的补给舱。
+    /// The supply pod that flies past.
     Pod,
     Medal,
-    /// 滚石头的地方（看不见）。
+    /// The place where boulders start to roll (invisible).
     RockSpot,
     Rock,
     Tank,
-    // 大怪和它的几块。
+    // The bosses and their parts.
     GateCannon,
     GateCore,
     Totem,
@@ -227,13 +232,13 @@ impl Kind {
     fn boss(self) -> bool {
         matches!(self, Kind::GateCore | Kind::Totem | Kind::Crawler | Kind::Robot)
     }
-    /// 碰到主角，主角就倒。
+    /// The hero goes down when this touches the hero.
     fn deadly(self) -> bool {
         matches!(self, Kind::Runner | Kind::Rifle | Kind::Rock | Kind::Tank | Kind::Crawler | Kind::Robot | Kind::Hand | Kind::Totem)
     }
 }
 
-/// 一个敌人、一块大怪、一个勋章。x、y 是左上角（1/256 像素），w、h 是像素。
+/// One enemy, one boss part, or one medal. x and y are the top left corner (1/256 pixel); w and h are in pixels.
 #[derive(Debug, Clone)]
 pub struct Mob {
     pub id: u32,
@@ -246,22 +251,22 @@ pub struct Mob {
     pub h: i32,
     pub hp: i32,
     pub timer: u32,
-    /// 朝哪边：1 右，-1 左。
+    /// The direction it faces: 1 is right, -1 is left.
     pub face: i32,
     pub ground: bool,
-    /// 被打倒了：还剩几帧（往后飞、炸开）。
+    /// Defeated: the number of frames that remain (flies back, explodes).
     pub dying: u32,
-    /// 挨了一下，闪几帧。
+    /// Hit: the number of frames that it flashes.
     pub flash: u32,
-    /// 瞄的方向（64 个里第几个）。
+    /// The aim direction (one of 64).
     pub aim: i32,
-    /// 掉的勋章、勋章上的字母。
+    /// The medal that it drops, or the letter on the medal.
     pub letter: char,
-    /// 出生的地方（像素）。
+    /// The place where it started (pixels).
     pub home: (i32, i32),
-    /// 状态机走到哪一步（大怪用）。
+    /// The step of the state machine (for bosses).
     pub state: u32,
-    /// 几帧内不管台子，往下掉（石头弹过以后、跳下台子的兵）。
+    /// Ignores ledges and falls for this number of frames (a boulder after a bounce, a soldier that jumps off a ledge).
     pub through: u32,
 }
 
@@ -316,7 +321,7 @@ impl Mob {
     pub fn live(&self) -> bool {
         self.dying == 0
     }
-    /// 打得着的那块。没有就是这时打不着。
+    /// The part that shots can hurt. None means that nothing can hurt it now.
     fn weak(&self) -> Option<(i32, i32, i32, i32)> {
         let (x, y) = self.px();
         match self.kind {
@@ -329,7 +334,7 @@ impl Mob {
             _ => Some(self.rect()),
         }
     }
-    /// 挡子弹的那块（打不坏的地方打上去叮一声）。
+    /// The part that stops bullets (a hit on armor makes a "ting" sound).
     fn armor(&self) -> Option<(i32, i32, i32, i32)> {
         let (x, y) = self.px();
         match self.kind {
@@ -341,7 +346,7 @@ impl Mob {
     }
 }
 
-/// 主角。x、y 是身子的左上角（1/256 像素）。
+/// The hero. x and y are the top left corner of the body (1/256 pixel).
 #[derive(Debug, Clone)]
 pub struct Hero {
     pub x: i32,
@@ -350,21 +355,21 @@ pub struct Hero {
     pub vy: i32,
     pub face: i32,
     pub ground: bool,
-    /// 在空中翻跟头。
+    /// In a somersault in the air.
     pub spin: bool,
     pub prone: bool,
     pub in_water: bool,
     pub diving: bool,
     pub aim: Aim,
-    /// 在空中按着下：往正下打。
+    /// Holds DOWN in the air: shoots straight down.
     pub aim_down: bool,
     pub weapon: Weapon,
     pub rapid: bool,
-    /// 倒下了：还剩几帧。
+    /// Down: the number of frames that remain.
     pub dead: u32,
     pub safe: u32,
     pub barrier: u32,
-    /// 几帧内不管台子（按下加 A 跳下去）。
+    /// Ignores ledges for this number of frames (DOWN + A drops through).
     pub through: u32,
     cool: u32,
     walk: u32,
@@ -398,7 +403,7 @@ impl Hero {
     pub fn px(&self) -> (i32, i32) {
         (px(self.x), px(self.y))
     }
-    /// 挨打的那块：站着、趴着、翻跟头不一样大。
+    /// The part that enemies can hit: its size is different for stand, prone, and somersault.
     pub fn hurt_box(&self) -> (i32, i32, i32, i32) {
         let (x, y) = self.px();
         if self.prone {
@@ -416,28 +421,28 @@ impl Hero {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Title,
-    /// 关开头：写着第几关。
+    /// The start of a stage: shows the stage number.
     Intro,
     Play,
-    /// 打完大怪。
+    /// After you beat the boss.
     Clear,
-    /// 没命了：接着打还是不打了。
+    /// No lives left: continue or quit.
     Over,
     Ending,
 }
 
-/// 炸开的一团。
+/// One explosion.
 #[derive(Debug, Clone)]
 struct Boom {
     x: i32,
     y: i32,
     t: u32,
     size: i32,
-    /// 会伤主角（手雷炸开）。
+    /// Hurts the hero (a grenade explosion).
     hurts: bool,
 }
 
-/// 一座桥：哪一行、从第几列到第几列、炸到第几列、下一节什么时候炸。
+/// One bridge: the row, the first and last columns, the next column to explode, and the time until it explodes.
 #[derive(Debug, Clone)]
 pub struct Bridge {
     pub row: usize,
@@ -503,7 +508,7 @@ impl Art {
     }
 }
 
-/// 一段自己生成的噪声，慢慢变小：炸开的声音。
+/// Noise that we generate and that fades out: the sound of an explosion.
 fn boom_wav(tenths: u32, seed: u32) -> Vec<u8> {
     let rate = 8000u32;
     let n = (rate * tenths / 10) as usize;
@@ -546,10 +551,10 @@ pub struct Game {
     timer: u32,
     tick: u32,
     seed: u32,
-    /// 第几关（从 0 数）。
+    /// The stage number (from 0).
     pub level: usize,
     pub unlocked: usize,
-    /// 选的队员：0 雷、1 霆。
+    /// The selected commando: 0 is Bolt, 1 is Storm.
     pub who: usize,
     pub hi: u32,
     pub score: u32,
@@ -566,17 +571,17 @@ pub struct Game {
     pub eshots: Vec<EShot>,
     booms: Vec<Boom>,
     pub bridges: Vec<Bridge>,
-    /// 还没出场的：种类、像素位置、掉的勋章。
+    /// The enemies that are not on the screen yet: the kind, the pixel position, and the medal to drop.
     spawns: Vec<(Kind, i32, i32, char)>,
     next_id: u32,
     runner_timer: u32,
-    /// 画面左上角（像素）。横着的关只往右走，竖着的只往上走。
+    /// The top left corner of the screen (pixels). A horizontal stage only moves right. A vertical stage only moves up.
     pub cam: (i32, i32),
     start: (i32, i32),
     boss_at: (i32, i32),
     pub boss_on: bool,
     pub boss_dead: bool,
-    /// 大怪倒了以后放炸开的那几帧。
+    /// The frame counter for the explosions after the boss goes down.
     boss_fall: u32,
     paused: bool,
     menu: usize,
@@ -669,7 +674,7 @@ impl Game {
         self.next_id
     }
 
-    // ---------- 声音 ----------
+    // ---------- Sound ----------
 
     fn sfx(&mut self, ch: Channel, hz: u32, ms: u32, vol: u32) {
         self.music.sfx(ch, hz, ms, vol);
@@ -694,9 +699,9 @@ impl Game {
         let _ = tone_wav(if big { &self.big_boom } else { &self.boom });
     }
 
-    // ---------- 地图 ----------
+    // ---------- Map ----------
 
-    /// 读第 `i` 关：地图块、敌人、起点、大怪的位置。
+    /// Load stage `i`: the tiles, the enemies, the start, and the position of the boss.
     pub fn load(&mut self, i: usize) {
         let l = &LEVELS[i];
         let rows = levels::rows(l);
@@ -720,7 +725,7 @@ impl Game {
                     'P' => PILL_T,
                     _ => EMPTY,
                 };
-                // 兵写在站的那格上面一格：脚踩在下一格的顶上。
+                // The map has a soldier one tile above its ground tile: the feet are on the top of the next tile.
                 let stand = py + T;
                 match ch {
                     '@' => self.start = (px + 3, stand - HH),
@@ -743,7 +748,8 @@ impl Game {
                 }
             }
         }
-        // 勋章按出场的先后给：横着的关从左到右，竖着的关从下往上。
+        // Give out the medals in the order of appearance: from left to right in a horizontal stage,
+        // from bottom to top in a vertical stage.
         if self.vertical {
             drops.sort_by_key(|d| -d.1);
         } else {
@@ -779,7 +785,7 @@ impl Game {
         self.map[ty as usize][tx as usize]
     }
 
-    /// 这块地方有实心的格。
+    /// True if this area contains a solid tile.
     pub fn hits(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
         for ty in y.div_euclid(T)..=(y + h - 1).div_euclid(T) {
             for tx in x.div_euclid(T)..=(x + w - 1).div_euclid(T) {
@@ -791,8 +797,8 @@ impl Game {
         false
     }
 
-    /// 从 `old` 掉到 `new`（脚底的像素）的路上踩到的顶：回顶的像素、那一格。
-    /// `through` 时不管台子；`water` 时水面也接得住（主角站在水里只露上半身）。
+    /// The surface that the feet touch on the way from `old` down to `new` (pixels): returns the pixel of the top and the tile.
+    /// `through` ignores ledges. `water` makes the water surface hold too (only the upper body of the hero shows in water).
     fn landing(&self, x: i32, w: i32, old: i32, new: i32, through: bool, water: bool) -> Option<(i32, u8)> {
         let mut best: Option<(i32, u8)> = None;
         for ty in old.div_euclid(T)..=new.div_euclid(T) + 1 {
@@ -813,7 +819,7 @@ impl Game {
         ((self.width as i32 * T - W as i32).max(0), (self.height as i32 * T - H as i32).max(0))
     }
 
-    // ---------- 开局 ----------
+    // ---------- Start of the game ----------
 
     fn new_game(&mut self) {
         self.score = 0;
@@ -830,7 +836,7 @@ impl Game {
         self.music.play(tune::intro());
     }
 
-    /// 从头开始这一关。手里的枪留着。
+    /// Start this stage from the beginning. The hero keeps the gun.
     pub fn start_level(&mut self) {
         let (weapon, rapid) = (self.hero.weapon, self.hero.rapid);
         self.load(self.level);
@@ -855,7 +861,7 @@ impl Game {
         self.music.play(tune::level(LEVELS[self.level].theme));
     }
 
-    // ---------- 一帧 ----------
+    // ---------- One frame ----------
 
     pub fn step(&mut self) {
         self.tick += 1;
@@ -989,7 +995,7 @@ impl Game {
         self.boss_step();
     }
 
-    // ---------- 主角 ----------
+    // ---------- Hero ----------
 
     fn move_hero(&mut self) {
         let k = &self.keys;
@@ -1016,7 +1022,7 @@ impl Game {
         } else if h.ground {
             h.walk = 0;
         }
-        // 往哪打。
+        // The aim direction.
         h.aim_down = false;
         h.aim = if up {
             if lr != 0 { Aim::DiagUp } else { Aim::Up }
@@ -1036,7 +1042,7 @@ impl Game {
         } else {
             Aim::Fwd
         };
-        // 跳：在台子上按下加 A 跳下去，别的时候跳起来翻跟头。
+        // Jump: DOWN + A on a ledge drops through it. In other cases the hero jumps with a somersault.
         if jump && h.ground && !h.diving {
             let (x, y) = h.px();
             let under = self.tile((x + HW / 2).div_euclid(T), (y + HH).div_euclid(T));
@@ -1051,7 +1057,7 @@ impl Game {
                 h.prone = false;
             }
         }
-        // 左右走，碰墙停。不出画面。
+        // Walk left and right. Walls stop the hero. The hero cannot leave the screen.
         let (_, y) = h.px();
         let nx = px(h.x + h.vx);
         let (cx, cy) = self.cam;
@@ -1062,7 +1068,7 @@ impl Game {
         if !blocked && nx >= min_x && nx <= max_x {
             h.x += h.vx;
         }
-        // 上下：重力，踩台子、水面。
+        // Up and down: gravity, and landing on ledges and water.
         h.vy = (h.vy + GRAV).min(MAX_FALL);
         let (x, _) = h.px();
         let old = y + HH;
@@ -1094,14 +1100,14 @@ impl Game {
         }
         let _ = cy;
         self.hero = h;
-        // 掉出画面就没了。
+        // The hero dies after a fall out of the screen.
         let (_, hy) = self.hero.px();
         let bottom = if self.vertical { self.cam.1 + H as i32 } else { self.height as i32 * T };
         if hy > bottom + 8 {
             self.kill_hero();
             return;
         }
-        // 开枪。
+        // Shoot.
         if !self.hero.diving {
             let (rate, max) = self.hero.weapon.rate();
             let rate = if self.hero.rapid { rate * 3 / 4 } else { rate };
@@ -1114,7 +1120,7 @@ impl Game {
         }
     }
 
-    /// 枪口在哪（像素）、往哪个方向。
+    /// The position of the muzzle (pixels) and the direction.
     pub fn muzzle(&self) -> (i32, i32, i32) {
         let h = &self.hero;
         let (x, y) = h.px();
@@ -1136,7 +1142,7 @@ impl Game {
         if h.prone {
             return (if f > 0 { x + 24 } else { x - 14 }, y + 18, side(0));
         }
-        // 精灵 24 宽：朝右时身子在第 3 到 12 列，朝左翻过来。
+        // The sprite is 24 wide: when it faces right, the body is in columns 3 to 12. When it faces left, it is mirrored.
         let sx = |c: i32| if f > 0 { x - 3 + c } else { x - 11 + (23 - c) };
         let (c, r, a) = match h.aim {
             Aim::Fwd => (23, 9, side(0)),
@@ -1180,7 +1186,7 @@ impl Game {
 
     fn dead_step(&mut self, mut h: Hero) {
         h.dead -= 1;
-        // 往后飞一下，掉到地上躺着。
+        // Fly back a little, then fall and lie on the ground.
         if h.dead > DEAD_TIME - 40 {
             h.vy = (h.vy + GRAV).min(MAX_FALL);
             let (x, y) = h.px();
@@ -1211,10 +1217,10 @@ impl Game {
         }
     }
 
-    /// 倒下以后从画面上面掉下来，接着打。
+    /// After a knockdown, drop in from the top of the screen and continue to fight.
     fn respawn(&mut self) {
         let (cx, cy) = self.cam;
-        // 挑画面左边一列下面接得住的地方。
+        // Find a column near the left of the screen that has something below to land on.
         let catches = |tx: i32| (0..self.height as i32).any(|ty| {
             let t = self.tile(tx, ty);
             solid(t) || floor(t) || t == POOL
@@ -1249,7 +1255,7 @@ impl Game {
         self.arpeggio(Channel::Square2, &[440, 415, 392, 370, 349, 294], 5, 40);
     }
 
-    /// 碰到敌人、子弹、火、手雷炸开就倒。
+    /// The hero goes down after contact with an enemy, a bullet, a flame, or a grenade explosion.
     fn hurt_hero(&mut self) {
         let h = &self.hero;
         if h.dead > 0 || h.safe > 0 || h.diving {
@@ -1308,13 +1314,13 @@ impl Game {
         if die && !shield {
             self.kill_hero();
         }
-        // 护盾时子弹碰上就没了。
+        // The barrier removes the bullets that touch it.
         if shield {
             self.eshots.retain(|s| !overlap(b, (px(s.x) - 3, px(s.y) - 3, 6, 6)));
         }
     }
 
-    // ---------- 画面 ----------
+    // ---------- Screen ----------
 
     fn update_cam(&mut self) {
         let (hx, hy) = self.hero.px();
@@ -1337,7 +1343,7 @@ impl Game {
         }
     }
 
-    /// 画面到了，把地图上写的敌人放出来。
+    /// When the screen gets to them, release the enemies from the map.
     fn spawn(&mut self) {
         let (cx, cy) = self.cam;
         let mut i = 0;
@@ -1372,7 +1378,7 @@ impl Game {
         }
     }
 
-    /// 兵从画面边上一个一个跑出来。
+    /// Soldiers run in one by one from the screen edge.
     fn runners(&mut self) {
         if self.boss_on || self.vertical || self.hero.dead > 0 {
             return;
@@ -1393,7 +1399,7 @@ impl Game {
         let from_left = self.rand(5) == 0 && self.cam.0 > 0;
         let x = if from_left { self.cam.0 - 12 } else { self.cam.0 + W as i32 + 2 };
         let col = (x + 5).div_euclid(T);
-        // 那一列能站的地方，挑一个。
+        // Find the places to stand in that column, and select one.
         let mut rows = Vec::new();
         for ty in 1..self.height as i32 {
             let t = self.tile(col, ty);
@@ -1412,7 +1418,7 @@ impl Game {
         self.mobs.push(m);
     }
 
-    /// 一个会掉的东西走一帧：碰墙回 true。
+    /// Move an object that can fall by one frame: returns true if it hits a wall.
     fn fall(&self, m: &mut Mob) -> bool {
         let (_, y) = m.px();
         let mut wall = false;
@@ -1477,7 +1483,7 @@ impl Game {
                     if self.fall(m) {
                         m.face = -m.face;
                     }
-                    // 走到台边：有时候跳一下，有时候直接掉下去。
+                    // At the edge of a ledge: sometimes jump, sometimes just fall.
                     if was_ground && !m.ground && m.vy > 0 && m.timer % 3 == 0 {
                         m.vy = -768;
                     }
@@ -1490,7 +1496,7 @@ impl Game {
                 Kind::Rifle | Kind::Hider => {
                     m.face = if hcx < mcx { -1 } else { 1 };
                     if m.kind == Kind::Hider {
-                        // 躲 80 帧，站起来 60 帧。
+                        // Hide for 80 frames, then stand up for 60 frames.
                         let t = (m.timer + m.home.0 as u32) % 140;
                         m.state = (t >= 80) as u32;
                         if t != 100 {
@@ -1531,7 +1537,7 @@ impl Game {
                     }
                 }
                 Kind::Pillbox => {
-                    // 关着 110 帧，开着 70 帧。
+                    // Closed for 110 frames, then open for 70 frames.
                     m.state = (m.timer % 180 >= 110) as u32;
                 }
                 Kind::Pod => {
@@ -1568,7 +1574,7 @@ impl Game {
                     let was = m.ground;
                     self.fall(m);
                     if m.ground && !was {
-                        // 落地弹一下，接着往下掉。
+                        // Bounce once when it lands, then continue to fall.
                         m.vy = -640;
                         m.vx = if hcx < mcx { -160 } else { 160 };
                         m.through = 14;
@@ -1608,7 +1614,7 @@ impl Game {
                     }
                 }
                 Kind::Hand => {
-                    // 手跟着胳膊甩：肩膀在 home，胳膊长 52 像素。
+                    // The hand swings with the arm: the shoulder is at home, and the arm is 52 pixels long.
                     let a = self.arm_angle(m);
                     let (dx, dy) = dir(a, 52 * FX);
                     m.x = m.home.0 * FX + dx - 6 * FX;
@@ -1624,7 +1630,7 @@ impl Game {
                 Kind::Robot => self.robot(m, hcx, &mut out, &mut sounds),
             }
         }
-        // 出了画面的去掉（大怪不去）。
+        // Remove everything that left the screen (but not a boss).
         let (cx, cy) = self.cam;
         mobs.retain(|m| {
             let (x, y) = m.px();
@@ -1640,7 +1646,7 @@ impl Game {
         for (ch, hz, ms, vol) in sounds {
             self.sfx(ch, hz, ms, vol);
         }
-        // 碰到勋章就拿。
+        // Take a medal on contact.
         if self.hero.dead == 0 {
             let b = self.hero.hurt_box();
             let got: Vec<usize> = self.mobs.iter().enumerate().filter(|(_, m)| m.kind == Kind::Medal && m.live() && overlap(b, m.rect())).map(|(i, _)| i).collect();
@@ -1652,7 +1658,7 @@ impl Game {
         }
     }
 
-    /// 拿到一个勋章。
+    /// Take one medal.
     fn take(&mut self, l: char) {
         let h = &mut self.hero;
         match l {
@@ -1668,7 +1674,7 @@ impl Game {
         self.arpeggio(Channel::Square2, &[523, 659, 784, 1047], 3, 40);
     }
 
-    /// 胳膊甩到哪个方向：左胳膊朝左下，右胳膊朝右下，来回甩。
+    /// The direction of the arm: the left arm points down left, the right arm points down right, and they swing.
     fn arm_angle(&self, m: &Mob) -> i32 {
         let t = (m.timer as i32 + m.state as i32 * 45) % 180;
         let swing = if t < 90 { t - 45 } else { 135 - t } / 4;
@@ -1679,7 +1685,7 @@ impl Game {
         }
     }
 
-    /// 胳膊上的四个铁球（像素中心）。
+    /// The four iron balls on an arm (pixel centers).
     fn arm_balls(&self, m: &Mob) -> Vec<(i32, i32)> {
         let a = self.arm_angle(m);
         (1..5)
@@ -1690,7 +1696,8 @@ impl Game {
             .collect()
     }
 
-    /// 装甲车：来回开，停下往天上打三发，过一阵冲过来。
+    /// The armored car: drives left and right, stops to fire groups of three shells into the sky,
+    /// and at intervals charges at the hero.
     fn crawler(&self, m: &mut Mob, hcx: i32, out: &mut Vec<EShot>, sounds: &mut Vec<(Channel, u32, u32, u32)>) {
         let left = self.cam.0 + 12;
         let right = self.cam.0 + W as i32 - m.w - 4;
@@ -1722,14 +1729,14 @@ impl Game {
                     sounds.push((Channel::Noise, 450, 80, 40));
                 }
                 if m.timer > 50 {
-                    // 每三轮冲一次。
+                    // Charge once every three rounds.
                     m.timer = 0;
                     m.home.0 += 1;
                     m.state = if m.home.0 % 3 == 0 { 2 } else { 0 };
                 }
             }
             2 => {
-                // 冲：往主角那边一直开到墙边，再慢慢退回去。
+                // Charge: drive toward the hero up to the wall, then go back slowly.
                 if m.timer < 30 {
                     m.vx = 0;
                     if m.timer.is_multiple_of(6) {
@@ -1750,7 +1757,7 @@ impl Game {
         m.y = (self.boss_at.1 + T - m.h) * FX;
     }
 
-    /// 巨型机器人：走、胸口放激光、跳到另一边扔炸弹。
+    /// The giant robot: walks, fires a laser from the chest, and jumps to the other side and throws bombs.
     fn robot(&self, m: &mut Mob, hcx: i32, out: &mut Vec<EShot>, sounds: &mut Vec<(Channel, u32, u32, u32)>) {
         let left = self.cam.0 + 8;
         let right = self.cam.0 + W as i32 - m.w - 8;
@@ -1768,7 +1775,7 @@ impl Game {
                 }
             }
             2 => {
-                // 胸口的灯闪 12 帧，激光打 24 帧。
+                // The chest light flashes for 12 frames, then the laser fires for 24 frames.
                 if m.timer == 12 {
                     sounds.push((Channel::Square2, 120, 400, 40));
                 }
@@ -1803,7 +1810,7 @@ impl Game {
         }
     }
 
-    // ---------- 子弹 ----------
+    // ---------- Bullets ----------
 
     fn move_shots(&mut self) {
         let (cx, cy) = self.cam;
@@ -1873,7 +1880,7 @@ impl Game {
         }
     }
 
-    /// 主角的子弹打中敌人。
+    /// The shots of the hero hit the enemies.
     fn hit_mobs(&mut self) {
         let mut kills: Vec<usize> = Vec::new();
         let mut ting = false;
@@ -1986,7 +1993,7 @@ impl Game {
             self.boss_fall = 1;
             self.eshots.clear();
             self.bang(true);
-            // 大怪的别的几块一起炸。
+            // The other parts of the boss explode too.
             for m in self.mobs.iter_mut() {
                 if matches!(m.kind, Kind::GateCannon | Kind::Hand | Kind::Rifle) && m.live() {
                     m.hp = 0;
@@ -1996,7 +2003,7 @@ impl Game {
         }
     }
 
-    // ---------- 地形 ----------
+    // ---------- Terrain ----------
 
     fn bridges_step(&mut self) {
         let (hx, hy) = self.hero.px();
@@ -2025,7 +2032,7 @@ impl Game {
         }
     }
 
-    /// 正在喷的火（火柱左下角的像素）。
+    /// The flames that burn now (the top left pixel of each column of fire).
     pub fn flames(&self) -> Vec<(i32, i32)> {
         let mut v = Vec::new();
         if LEVELS[self.level].theme != Theme::Fort {
@@ -2042,14 +2049,14 @@ impl Game {
         v
     }
 
-    /// 喷火口 150 帧一轮，喷 60 帧。
+    /// A flame nozzle has a cycle of 150 frames and burns for 60 of them.
     fn flame_on(&self, tx: i32) -> bool {
         (self.tick + tx as u32 * 37) % 150 < 60
     }
 
-    // ---------- 大怪 ----------
+    // ---------- Bosses ----------
 
-    /// 铁门挡着主角的那块。
+    /// The part of the iron gate that blocks the hero.
     fn gate_rect(&self) -> Option<(i32, i32, i32, i32)> {
         if LEVELS[self.level].theme != Theme::Jungle || !self.boss_on || self.boss_fall > 0 {
             return None;
@@ -2068,7 +2075,7 @@ impl Game {
         };
         match theme {
             Theme::Jungle => {
-                // 铁门：上下两门炮，下面一个红芯，门顶上站一个兵。
+                // The iron gate: an upper and a lower cannon, a red core below, and one soldier on top of the gate.
                 let x0 = bx - 8;
                 let floor = by + T;
                 let i = add(self, Kind::GateCannon, x0 - 12, floor - 70);
@@ -2127,13 +2134,13 @@ impl Game {
         }
     }
 
-    // ---------- 画 ----------
+    // ---------- Drawing ----------
 
     fn set_theme(&mut self) {
         for (i, rgb) in LEVELS[self.level].theme.colors() {
             self.frame.palette[i as usize] = rgb;
         }
-        // 土最暗的那格每关不一样。
+        // The darkest soil color is different in each stage.
         let lo = match LEVELS[self.level].theme {
             Theme::Jungle => [0x40, 0x2c, 0x20],
             Theme::Falls => [0x48, 0x40, 0x3c],
@@ -2195,7 +2202,7 @@ impl Game {
         let hash = |n: i32| -> i32 { (n.wrapping_mul(1_103_515_245).wrapping_add(12345) >> 8) & 0xff };
         match theme {
             Theme::Jungle => {
-                // 傍晚的天：三层，抖一排点接起来。
+                // The sky at dusk: three layers, with one row of dither dots at each border.
                 f.rect(0, 0, W as i32, 40, SKY);
                 f.rect(0, 40, W as i32, 30, SKY2);
                 f.rect(0, 70, W as i32, 90, SKY3);
@@ -2203,7 +2210,7 @@ impl Game {
                     f.set(x, 40, SKY);
                     f.set(x + 1, 70, SKY2);
                 }
-                // 太阳落在山后面。
+                // The sun sets behind the hills.
                 for y in -12..=12 {
                     for x in -12..=12 {
                         if x * x + y * y <= 144 {
@@ -2211,13 +2218,13 @@ impl Game {
                         }
                     }
                 }
-                // 远山。
+                // The far hills.
                 for x in 0..W as i32 {
                     let wx = x + cx / 6;
                     let hgt = 22 + (sin64(wx / 3) * 10 + sin64(wx / 7 + 9) * 8) / 256;
                     f.rect(x, 96 - hgt, 1, 64 + hgt, BG_FAR);
                 }
-                // 林子：一排棕榈，近的快。
+                // The forest: a row of palm trees. The near trees move faster.
                 for x in 0..W as i32 {
                     let wx = x + cx / 2;
                     let hgt = 18 + (hash(wx / 6) & 7) + (sin64(wx) * 3 / 256);
@@ -2230,7 +2237,7 @@ impl Game {
             }
             Theme::Falls => {
                 f.rect(0, 0, W as i32, H as i32, SKY);
-                // 中间的瀑布：往下流的白道道。
+                // The waterfall in the middle: white streaks flow down.
                 for x in 40..200 {
                     for y in 0..H as i32 {
                         let wy = y + cy;
@@ -2244,7 +2251,7 @@ impl Game {
                         f.set(x, y, c);
                     }
                 }
-                // 两边的崖：远的石头，一层一层。
+                // The cliffs on both sides: far rock in layers.
                 for y in 0..H as i32 {
                     let wy = y + cy / 2;
                     let edge = 40 + (sin64(wy / 2) * 8 + sin64(wy / 5 + 7) * 6) / 256;
@@ -2264,7 +2271,7 @@ impl Game {
                     f.set(x, 50, SKY);
                     f.set(x + 1, 90, SKY2);
                 }
-                // 星星。
+                // The stars.
                 for k in 0..30 {
                     let sx = (hash(k * 7) - cx / 16).rem_euclid(W as i32);
                     let sy = hash(k * 13 + 5) % 60;
@@ -2272,7 +2279,7 @@ impl Game {
                         f.set(sx, sy, LIGHT);
                     }
                 }
-                // 雪山：带白顶。
+                // The snow mountains: with white tops.
                 for x in 0..W as i32 {
                     let wx = x + cx / 8;
                     let p = (wx % 120 - 60).abs();
@@ -2287,7 +2294,7 @@ impl Game {
                     let hgt = 16 + (sin64(wx / 2) * 6) / 256 + (hash(wx / 5) & 3);
                     f.rect(x, 116 - hgt, 1, 44 + hgt, BG_NEAR);
                 }
-                // 下雪。
+                // The snow falls.
                 for k in 0..40 {
                     let sx = (hash(k * 31) + tick / 3 + sin64(tick + k * 9) * 4 / 256 - cx / 2).rem_euclid(W as i32);
                     let sy = (hash(k * 17 + 3) + tick * (1 + k % 3) / 2).rem_euclid(H as i32);
@@ -2299,7 +2306,7 @@ impl Game {
             }
             Theme::Fort => {
                 f.rect(0, 0, W as i32, H as i32, SKY2);
-                // 铁墙：一块一块的板，铆钉，管子，红灯。
+                // The iron wall: plates, rivets, pipes, and red lights.
                 for y in 0..H as i32 {
                     for x in 0..W as i32 {
                         let wx = x + cx / 2;
@@ -2328,7 +2335,7 @@ impl Game {
     }
 
     fn palm(f: &mut Frame, x: i32, base: i32, c: u8) {
-        // 弯一点的树干。
+        // The trunk bends a little.
         for y in 0..44 {
             let dx = (y * y) / 300;
             f.rect(x + dx, base - y, 3, 1, c);
@@ -2369,7 +2376,7 @@ impl Game {
                         }
                     }
                     LEDGE => {
-                        // 浮着的台子：只画上面半格，下面一道影子。
+                        // A ledge that floats: draw only the upper half of the tile, with a line of shadow below.
                         for y in 0..8 {
                             for x in 0..16 {
                                 let c = a.ledge.at(x, y);
@@ -2423,7 +2430,7 @@ impl Game {
                 f.rect(sx + 8 - w / 2 + ((tick / 2 + yy) % 3 - 1), sy + yy, w, 1, c);
             }
         }
-        // 快要喷的时候冒火星。
+        // Sparks show just before the nozzle fires.
         for tx in (cx / T).max(0)..((cx + W as i32) / T + 1).min(self.width as i32) {
             for ty in 0..self.height as i32 {
                 if self.tile(tx, ty) == NOZZLE {
@@ -2460,7 +2467,7 @@ impl Game {
                     let s = if m.dying > 0 { flip_v(&s) } else { s };
                     let ox = if flip { -11 } else { -3 };
                     if m.kind == Kind::Hider {
-                        // 躲着时只露钢盔顶。
+                        // Only the top of the helmet shows while the soldier hides.
                         let up = if m.state == 1 || m.dying > 0 { 0 } else { 14 };
                         let part = Sprite { w: s.w, h: s.h - up, px: s.px[..(s.w * (s.h - up)) as usize].to_vec() };
                         self.frame.blit(&part, sx + ox, sy - 2 + up, flip);
@@ -2525,7 +2532,7 @@ impl Game {
                 Kind::Robot => Self::draw_robot(&mut self.frame, m, sx, sy, tick),
             }
         }
-        // 大怪画在最后：铁门、图腾的胳膊。
+        // Draw the bosses last: the iron gate, and the totem with its arms.
         if LEVELS[self.level].theme == Theme::Jungle && (self.boss_on || self.cam.0 + W as i32 > self.boss_at.0 - 8) {
             self.draw_gate(&mobs);
         }
@@ -2565,7 +2572,7 @@ impl Game {
         }
     }
 
-    /// 铁门：一面高墙，铆钉，两门炮，下面一个红芯。
+    /// The iron gate: a high wall with rivets, two cannons, and a red core below.
     fn draw_gate(&mut self, mobs: &[Mob]) {
         let (cx, cy) = self.cam;
         let x0 = self.boss_at.0 - 8 - cx;
@@ -2584,7 +2591,7 @@ impl Game {
         }
         f.rect(x0, top, wide, 3, INK);
         f.rect(x0, top, 2, floor - top, INK);
-        // 顶上的锯齿。
+        // The teeth along the top.
         for x in (x0..x0 + wide).step_by(8) {
             f.rect(x, top - 6, 5, 6, STEEL_LO);
             f.rect(x + 1, top - 5, 3, 4, STEEL);
@@ -2614,23 +2621,23 @@ impl Game {
         }
     }
 
-    /// 崖顶上的炮：铁的脑袋，一只大眼，张嘴吐火球。
+    /// The cannon on the cliff top: an iron head with one large eye. It opens its mouth to spit fireballs.
     fn draw_totem(f: &mut Frame, m: &Mob, sx: i32, sy: i32, tick: u32) {
         let open = m.timer % 150 > 85 && m.timer % 150 < 115;
         f.rect(sx - 2, sy - 2, 44, 36, INK);
         f.rect(sx, sy, 40, 32, if m.flash > 0 { WHITE } else { STEEL_LO });
         f.rect(sx + 2, sy + 2, 36, 12, STEEL);
         f.rect(sx + 2, sy + 2, 36, 2, STEEL_HI);
-        // 角。
+        // The horns.
         for k in 0..8 {
             f.rect(sx - 4 - k / 2, sy - k, 4, 1, STEEL);
             f.rect(sx + 40 + k / 2, sy - k, 4, 1, STEEL);
         }
-        // 眼睛跟着闪。
+        // The eye blinks.
         let eye = if (tick / 6).is_multiple_of(8) { RED_LO } else { RED };
         Self::ball(f, sx + 20, sy + 12, 7, RED_LO, eye, YELLOW_HI);
         f.rect(sx + 18, sy + 10, 4, 4, INK);
-        // 嘴。
+        // The mouth.
         f.rect(sx + 8, sy + 22, 24, if open { 8 } else { 3 }, INK);
         if open {
             f.rect(sx + 10, sy + 24, 20, 4, ORANGE);
@@ -2647,26 +2654,26 @@ impl Game {
             let x0 = if flip { sx + w - x - ww } else { sx + x };
             f.rect(x0, sy + y, ww, h, c);
         };
-        // 履带。
+        // The tracks.
         hl(f, 2, 20, 60, 10, INK);
         hl(f, 3, 21, 58, 8, GRAY_LO);
         for k in 0..7 {
             let x = 6 + k * 8 + ((tick as i32 / 2) % 8) * (m.vx.signum());
             hl(f, x.rem_euclid(52) + 4, 22, 4, 6, GRAY);
         }
-        // 车身。
+        // The body.
         hl(f, 0, 10, 64, 12, INK);
         hl(f, 1, 11, 62, 10, GREEN_LO);
         hl(f, 1, 11, 62, 3, GREEN);
-        // 前面的铁铲。
+        // The iron blade in front.
         hl(f, 0, 12, 6, 14, INK);
         hl(f, 1, 13, 4, 12, STEEL);
-        // 驾驶舱：打得着的地方。
+        // The cab: the part that shots can hurt.
         hl(f, 36, -1, 18, 13, INK);
         let glass = if m.flash > 0 { WHITE } else if (tick / 10).is_multiple_of(2) { CYAN } else { BLUE_HI };
         hl(f, 37, 0, 16, 11, GREEN);
         hl(f, 40, 2, 10, 6, glass);
-        // 炮管朝上。
+        // The barrel points up.
         hl(f, 20, 2, 4, 9, INK);
         hl(f, 21, 3, 2, 8, STEEL_HI);
     }
@@ -2675,31 +2682,31 @@ impl Game {
         let walk = if m.vx != 0 { (tick / 8 % 2) as i32 * 3 } else { 0 };
         let flash = m.flash > 0;
         let body = if flash { WHITE } else { PURPLE };
-        // 腿。
+        // The legs.
         for (lx, off) in [(8, walk), (24, 3 - walk)] {
             f.rect(sx + lx - 1, sy + 36 - off, 10, 20 + off, INK);
             f.rect(sx + lx, sy + 37 - off, 8, 18 + off, STEEL_LO);
             f.rect(sx + lx - 2, sy + 52, 12, 4, INK);
             f.rect(sx + lx - 1, sy + 52, 10, 3, STEEL);
         }
-        // 身子。
+        // The body.
         f.rect(sx - 1, sy + 11, 42, 28, INK);
         f.rect(sx, sy + 12, 40, 26, body);
         f.rect(sx, sy + 12, 40, 3, PINK);
-        // 胳膊（炮）。
+        // The arm (a cannon).
         let ax = if m.face < 0 { sx - 10 } else { sx + 38 };
         f.rect(ax, sy + 18, 12, 8, INK);
         f.rect(ax + 1, sy + 19, 10, 6, STEEL);
-        // 头。
+        // The head.
         f.rect(sx + 9, sy - 1, 22, 14, INK);
         f.rect(sx + 10, sy, 20, 12, STEEL);
         let ex = if m.face < 0 { sx + 12 } else { sx + 22 };
         f.rect(ex, sy + 4, 6, 3, RED_HI);
-        // 胸口的芯：弱点，放激光前闪。
+        // The core in the chest: the weak point. It flashes before the laser fires.
         let charging = m.state == 2 && m.timer < 12 && (tick / 2).is_multiple_of(2);
         let core = if flash { WHITE } else if charging { YELLOW_HI } else { CYAN };
         Self::ball(f, sx + 20, sy + 36, 6, BLUE, core, WHITE);
-        // 激光。
+        // The laser.
         if m.state == 2 && (12..36).contains(&m.timer) {
             let y = sy + 34;
             let (x0, x1) = if m.face < 0 { (0, sx + 14) } else { (sx + 26, W as i32) };
@@ -2756,7 +2763,7 @@ impl Game {
         } else if h.prone {
             f.blit(&s, if flip { sx - 18 } else { sx - 4 }, sy + HH - 8, flip);
         } else if h.diving {
-            // 只看得见水面上一圈波纹。
+            // Only a ripple on the water surface shows.
             let t = (self.tick / 6 % 2) as i32;
             f.rect(sx - 2 - t, sy + HH - 4, 14 + t * 2, 1, WATER_HI);
         } else if h.in_water {
@@ -2848,7 +2855,7 @@ impl Game {
     fn draw_hud(&mut self) {
         let f = &mut self.frame;
         let a = &self.art;
-        // 左上：几条命、手里的枪。
+        // Top left: the number of lives and the gun.
         for i in 0..self.lives.min(6) as i32 {
             f.blit(&a.life, 4 + i * 7, 4, false);
         }
@@ -2903,7 +2910,7 @@ impl Game {
     fn draw_title(&mut self) {
         let f = &mut self.frame;
         let tick = self.tick as i32;
-        // 黑夜里的探照灯和远山。
+        // Searchlights and far hills in the dark night.
         f.clear(NAVY);
         for y in 0..H as i32 {
             if y > 60 {
@@ -2927,8 +2934,8 @@ impl Game {
             let hgt = 24 + (sin64(x / 2) * 10 + sin64(x / 5 + 11) * 6) / 256;
             f.rect(x, 110 - hgt, 1, hgt, GRAY_LO);
         }
-        // 标题：大字带红边。
-        // 英文名长，放大 3 倍放不下，放大 2 倍，竖着摆在同一块地方的中间。
+        // The title: large letters with a red edge.
+        // The English name is long and does not fit at 3x. Thus it uses 2x, centered vertically in the same area.
         let (name, k) = lang().pick(("THUNDER STRIKE", 2), ("雷霆突击", 3));
         let title = FONT.sprite(name, YELLOW_HI).scaled(k);
         let edge = FONT.sprite(name, RED).scaled(k);
@@ -2937,7 +2944,7 @@ impl Game {
             f.blit(&edge, tx + dx, ty + dy, false);
         }
         f.blit(&title, tx, ty, false);
-        // 两个队员站在前面，选中的那个在亮处。
+        // The two commandos stand in front. The selected one is bright.
         for i in 0..2 {
             let s = &self.art.hero[i][2][0];
             let x = if i == 0 { 72 } else { 144 };
@@ -2963,7 +2970,7 @@ impl Game {
         let f = &mut self.frame;
         let tick = self.tick as i32;
         f.clear(NAVY);
-        // 天亮了：下面一道橙色。
+        // Dawn: an orange band below.
         f.rect(0, 100, W as i32, 60, RED_LO);
         f.rect(0, 112, W as i32, 48, ORANGE);
         f.rect(0, 124, W as i32, 36, BLACK);
@@ -2991,12 +2998,12 @@ vibeplay::main!(|app| {
     });
 });
 
-/// 两个突击队员的名字，按系统语言出。
+/// The name of each commando in the system language.
 fn soldier(i: usize) -> &'static str {
     lang().pick(["BOLT", "STORM"], ["雷", "霆"])[i]
 }
 
-/// 「得分、最高」一行。
+/// The line with the score and the high score.
 fn score_line(score: u32, hi: u32) -> String {
     lang().pick(format!("SCORE {score}  HI {hi}"), format!("得分 {score}　最高 {hi}"))
 }

@@ -1,5 +1,5 @@
-//! 开窗口玩：720×480，和掌机的屏一样大。240×160 的放大 3 倍（CPU 做最近邻）；
-//! 640×480 的真彩画面不放大，放在中间，左右各 40 个黑点。键盘当键，声音从声卡出。
+//! Play in a window: 720×480, the same size as the handheld screen. A 240×160 frame is 3 times larger (nearest neighbor, on the CPU).
+//! A 640×480 true-color frame is not scaled. It goes in the middle, with 40 black pixels on the left and on the right. The keyboard gives the keys, and the sound card plays the sound.
 
 use crate::pick;
 use crate::player::{Player, FPS};
@@ -10,7 +10,7 @@ use qfull::full::{key, Full, H, W};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// 键盘到键。
+/// From keyboard keys to game keys.
 const KEYS: [(Key, u32); 12] = [
     (Key::Up, key::UP),
     (Key::Down, key::DOWN),
@@ -29,7 +29,7 @@ const KEYS: [(Key, u32); 12] = [
 pub fn play(name: &str, p: &mut Player) -> Result<()> {
     let (w, h) = (W * 3, H * 3);
     let mut win = Window::new(&format!("vibeplay · {name}"), w, h, WindowOptions::default()).map_err(|e| anyhow!(pick(format!("开不了窗口：{e}"), format!("Cannot open the window: {e}"))))?;
-    // 按帧的节奏自己管，不让窗口库再睡一遍。
+    // This loop keeps the frame rate itself. The window library must not sleep too.
     win.set_target_fps(0);
     let _sound = match audio(p.full().clone()) {
         Ok(s) => Some(s),
@@ -54,7 +54,7 @@ pub fn play(name: &str, p: &mut Player) -> Result<()> {
         if next > now {
             std::thread::sleep(next - now);
         } else {
-            // 晚了不补：从现在重新数。
+            // If a frame is late, do not catch up: count again from now.
             next = now;
         }
     }
@@ -62,7 +62,7 @@ pub fn play(name: &str, p: &mut Player) -> Result<()> {
     Ok(())
 }
 
-/// 开一条声音的输出流：声卡要样本时，从合成器混。
+/// Open a sound output stream. When the sound card needs samples, mix them from the synthesizer.
 fn audio(full: Arc<Full>) -> Result<cpal::Stream> {
     let dev = cpal::default_host().default_output_device().context(pick("没有声卡", "There is no sound device"))?;
     let cfg = dev.default_output_config().context(pick("声卡不给配置", "The sound device gives no configuration"))?;

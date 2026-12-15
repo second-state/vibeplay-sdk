@@ -1,14 +1,14 @@
-//! 和掌机说话：配对、推游戏。走局域网的 HTTP，到掌机上 QingOS 的控制台（设置 → 系统里打开）。
+//! Talk to the handheld: pair and push games. This uses HTTP on the local network, to the QingOS Console on the handheld (turn it on in Settings → System).
 //!
 //! ```text
-//! GET  /api/apps/push     头 x-qing-code: <口令>   → 200 {"device": 名字, "apps": [名字…]}
-//! POST /api/apps/push     头 x-qing-code，身子是 .vp 包
-//!                  → 200 {"name": 名字, "state": "updated" | "installed" | "declined" | "timeout"}
+//! GET  /api/apps/push     header x-qing-code: <code>   → 200 {"device": name, "apps": [name…]}
+//! POST /api/apps/push     header x-qing-code; the body is the .vp package
+//!                  → 200 {"name": name, "state": "updated" | "installed" | "declined" | "timeout"}
 //! ```
 //!
-//! 掌机上问「装不装」，问的时候这个请求等着。不在开发者模式时每次都问；开发者模式下只在新游戏、换集市装的或预装的时问，
-//! 同名的直接换掉（存档留着）再打开。
-//! 口令存在 ~/.config/vibeplay/device.json：只在这台开发机上，不进仓库。
+//! The handheld asks if it should install the game. This request waits for the answer. Without Developer mode, it asks each time.
+//! In Developer mode, it asks only for a new game, or to replace a game that came from the Market or was preinstalled. It replaces a game with the same name directly (the saves stay), then opens it.
+//! The code is in ~/.config/vibeplay/device.json. It stays on this computer and does not go into the repository.
 
 use crate::{pack, pick};
 use anyhow::{bail, Context, Result};
@@ -26,13 +26,13 @@ fn file() -> Option<PathBuf> {
     Some(config_dir()?.join("device.json"))
 }
 
-/// 命令行存东西的目录：~/.config/vibeplay。只在这台开发机上。
+/// The directory where the command line keeps its files: ~/.config/vibeplay. Only on this computer.
 pub fn config_dir() -> Option<PathBuf> {
     let base = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
     Some(base.join("vibeplay"))
 }
 
-/// 配过的掌机。
+/// The paired handheld.
 pub fn saved() -> Option<Device> {
     serde_json::from_slice(&std::fs::read(file()?).ok()?).ok()
 }
@@ -50,7 +50,7 @@ fn agent(secs: u64) -> ureq::Agent {
     ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(secs))).http_status_as_error(false).build().into()
 }
 
-/// 问一下掌机：回 (状态码, 身子)。
+/// Ask the handheld. Returns (status code, body).
 fn hello(d: &Device) -> Result<(u16, serde_json::Value)> {
     let mut r = agent(5).get(format!("{}/api/apps/push", base(&d.host))).header("x-qing-code", &d.code).call().with_context(|| pick(format!("连不上 {}：掌机开着吗？和开发机在一个 Wi‑Fi 里吗？", d.host), format!("Cannot connect to {}. Is the handheld on? Is it on the same Wi‑Fi as this computer?", d.host)))?;
     let status = r.status().as_u16();
@@ -58,7 +58,7 @@ fn hello(d: &Device) -> Result<(u16, serde_json::Value)> {
     Ok((status, body))
 }
 
-/// 状态码说成人话。
+/// Turn the status code into a message for people.
 fn explain(status: u16, host: &str) -> anyhow::Error {
     match status {
         401 => anyhow::anyhow!(pick(format!("口令不对：看掌机屏幕上的口令（设置 → 系统），再 vibeplay pair {host}"), format!("The code is wrong. Read the code on the handheld screen (Settings → System), then run vibeplay pair {host} again."))),
@@ -72,7 +72,7 @@ pub fn reachable(d: &Device) -> bool {
     matches!(hello(d), Ok((200, _)))
 }
 
-/// 配对：口令对了就存下来。
+/// Pair: if the code is correct, save it.
 pub fn pair(host: &str, code: Option<&str>) -> Result<()> {
     let code = match code {
         Some(c) => c.to_string(),
@@ -104,12 +104,12 @@ pub fn pair(host: &str, code: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-/// 推一次：打包、发过去、说结果。
+/// Push once: pack, send, print the result.
 fn push_once(dir: &Path, d: &Device) -> Result<()> {
     let (bytes, g) = pack::pack(dir, Some(pack::DEVICE_TARGET))?;
     println!("{}", pick(format!("推 {}（{} KB）到 {}…", g.m.name, bytes.len() / 1024, d.host), format!("Sending {} ({} KB) to {}…", g.m.name, bytes.len() / 1024, d.host)));
     println!("{}", pick("在掌机上按 A 安装。", "Push A on the handheld to install."));
-    // 掌机上要人按，最多等 90 秒。
+    // A person must press a button on the handheld. Wait 90 seconds at most.
     let mut r = agent(90)
         .post(format!("{}/api/apps/push", base(&d.host)))
         .header("x-qing-code", &d.code)
@@ -132,7 +132,7 @@ fn push_once(dir: &Path, d: &Device) -> Result<()> {
     Ok(())
 }
 
-/// 游戏目录里最新的改动时间：源码、素材、清单。
+/// The time of the latest change in the game directory: source, assets, manifest.
 fn newest(dir: &Path) -> SystemTime {
     fn walk(p: &Path, best: &mut SystemTime) {
         let Ok(m) = std::fs::metadata(p) else { return };

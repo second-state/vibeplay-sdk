@@ -3,7 +3,7 @@ name = "ironcamp"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
-description = "游戏《铁壳守营》：俯视的坦克战，守营地，二十关"
+description = "Iron Camp: a top-down tank battle. Guard the camp through twenty stages"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

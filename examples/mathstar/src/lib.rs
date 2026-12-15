@@ -1,9 +1,11 @@
-//! 小 app《口算星星》：给 6 到 8 岁孩子的口算。
+//! The app Math Star: mental math for children from 6 to 8 years old.
 //!
-//! 标题上用上下选难度（10 以内、20 以内的加减法），A 开始。一局十道题。
-//! 三个答案在左、上、右，按十字键的那个方向回答。答对得一颗星，答错给一会儿看对的答案。
-//! 做完看得了几颗星、每一档的最好成绩（存着），A 再来一次。
-//! 随机数自己写，种子由「第几局、哪一档、在标题上等了几帧」算出来：同样的按键每次一样，每局的题不一样。
+//! On the title screen, up and down select the level (+ and - within 10 or 20), and A starts. A round has ten questions.
+//! The three answers are left, up, and right. Press that direction on the D-pad to answer. A right answer gives a star.
+//! After a wrong answer, the app shows the right one for a moment.
+//! At the end, the app shows the stars of this round and the best score of each level (saved). A plays again.
+//! The random numbers are our own. The seed comes from the round number, the level, and the frames that the player
+//! waited before the start: the same key presses always give the same questions, and each round has different ones.
 
 mod art;
 pub mod rules;
@@ -18,11 +20,11 @@ use vibeplay::full::{key, lang, Channel, Frame, Keys, Music, Sprite, W};
 use vibeplay::FONT;
 
 const SAVE: &str = "progress";
-/// 答对以后停几帧再出下一题。
+/// How many frames to wait after a right answer, before the next question.
 const RIGHT_FRAMES: u32 = 50;
-/// 答错以后给几帧看对的答案。
+/// How many frames to show the right answer after a wrong one.
 const WRONG_FRAMES: u32 = 120;
-/// 三个答案框的位置（左上角）。中间那个高一点：它是「上」。
+/// The positions of the three answer boxes (top left corner). The middle one is higher, because it is "up".
 const BOXES: [(i32, i32); 3] = [(18, 90), (94, 80), (170, 90)];
 const BOX_W: i32 = 52;
 const BOX_H: i32 = 44;
@@ -42,20 +44,20 @@ pub struct Game {
     music: Music,
     pub mode: Mode,
     pub level: Level,
-    /// 模式里过了几帧。
+    /// How many frames this mode has run.
     pub t: u32,
-    /// 一共开过几局（存着，种子用它）。
+    /// How many rounds were started in total (saved, and used for the seed).
     pub rounds: u32,
-    /// 每一档的最好成绩，没做过是 None。
+    /// The best score of each level. None if the level was never completed.
     pub best: [Option<u8>; 2],
     pub questions: Vec<Question>,
-    /// 现在第几道题（0 起）。
+    /// The current question (from 0).
     pub n: usize,
-    /// 做过的题对不对。
+    /// If each answered question was right.
     pub marks: Vec<bool>,
-    /// 这道题按了哪一个。
+    /// The answer that the player picked for this question.
     pub picked: usize,
-    /// 这一局破了纪录。
+    /// This round set a new best score.
     pub new_best: bool,
     star: Sprite,
     star_empty: Sprite,
@@ -92,7 +94,7 @@ impl Default for Game {
     }
 }
 
-/// 存档：「10 以内最好,20 以内最好,开过几局」，没做过的档写 -。
+/// The save data: "best within 10,best within 20,rounds started". A level with no score is "-".
 fn load() -> ([Option<u8>; 2], u32) {
     let s = vibeplay::load(SAVE).and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
     let mut it = s.split(',');
@@ -110,7 +112,7 @@ impl Game {
         vibeplay::save(SAVE, format!("{},{},{}", b(self.best[0]), b(self.best[1]), self.rounds).as_bytes());
     }
 
-    /// 这一局得了几颗星。
+    /// How many stars this round has.
     pub fn stars(&self) -> u8 {
         self.marks.iter().filter(|&&m| m).count() as u8
     }
@@ -119,7 +121,7 @@ impl Game {
         &self.questions[self.n]
     }
 
-    /// 开一局。`wait` 是在上一个画面停了几帧，掺进种子里。
+    /// Starts a round. `wait` is how many frames the previous screen was open. It goes into the seed.
     pub fn start(&mut self, wait: u32) {
         self.rounds = self.rounds.wrapping_add(1);
         self.save();
@@ -133,7 +135,7 @@ impl Game {
         self.music.stop();
     }
 
-    /// 回答：0 左、1 上、2 右。
+    /// Answers: 0 is left, 1 is up, 2 is right.
     pub fn answer(&mut self, i: usize) {
         self.picked = i;
         let ok = i == self.question().right;
@@ -165,7 +167,7 @@ impl Game {
         self.music.play(tune::title());
     }
 
-    /// 走一帧。
+    /// Runs one frame.
     pub fn step(&mut self) {
         self.t += 1;
         let k = &self.keys;
@@ -220,7 +222,7 @@ impl Game {
         self.music.tick();
     }
 
-    // ---------- 画 ----------
+    // ---------- Drawing ----------
 
     pub fn draw(&mut self) {
         self.draw_sky();
@@ -231,7 +233,7 @@ impl Game {
         }
     }
 
-    /// 背景：夜空、一闪一闪的小星、底下一道小山。
+    /// The background: a night sky, small blinking stars, and low hills at the bottom.
     fn draw_sky(&mut self) {
         let f = &mut self.frame;
         f.clear(SKY);
@@ -286,7 +288,7 @@ impl Game {
         for i in 0..ROUND {
             let x = x0 + i as i32 * 12 + 1;
             let lit = self.marks.get(i) == Some(&true);
-            // 答对时那颗星在这一题的格子里蹦一下。
+            // After a right answer, the star of this question makes a small jump.
             let pop = lit && i == self.n && self.mode == Mode::Right && self.t < 12;
             f.blit(if lit { &self.star } else { &self.star_empty }, x, if pop { 2 } else { 4 }, false);
             if i == self.n && self.mode == Mode::Ask {
@@ -300,7 +302,7 @@ impl Game {
         let q = *self.question();
         let (mode, t, picked) = (self.mode, self.t, self.picked);
         let f = &mut self.frame;
-        // 题：「7 + 5 = ?」，答错时问号换成对的答案。
+        // The question: "7 + 5 = ?". After a wrong answer, the right answer replaces the question mark.
         let left = format!("{} ", q.left());
         let (tail, tail_c) = match mode {
             Mode::Wrong => (q.answer().to_string(), GREEN_HI),
@@ -311,14 +313,14 @@ impl Game {
         let x = (W as i32 - wl - numbers(&tail, INK).w * 4) / 2;
         big_num(f, x, 26, &left, 4, WHITE);
         big_num(f, x + wl, 26, &tail, 4, tail_c);
-        // 三个答案框。
+        // The three answer boxes.
         let arrows = ["←", "↑", "→"];
         for (i, &(bx, by)) in BOXES.iter().enumerate() {
             let is_right = i == q.right;
             let (fill, ink) = match mode {
                 Mode::Right if i == picked => (GREEN, WHITE),
                 Mode::Wrong if i == picked => (RED, WHITE),
-                // 答错时对的那个一闪一闪。
+                // After a wrong answer, the right box blinks.
                 Mode::Wrong if is_right && (t / 10).is_multiple_of(2) => (GREEN, WHITE),
                 Mode::Right | Mode::Wrong => (SKY_HI, GRAY),
                 _ => (WHITE, INK),
@@ -332,7 +334,7 @@ impl Game {
         }
         match mode {
             Mode::Right => {
-                // 选对的框上蹦出一颗大星。
+                // A big star jumps out of the right box.
                 let (bx, by) = BOXES[picked];
                 let rise = (t as i32).min(16);
                 let sp = self.star.scaled(2);
@@ -365,7 +367,7 @@ impl Game {
         };
         let mw = FONT.width(msg) * 2;
         big_at(f, (W as i32 - mw) / 2, 6, msg, 2, YELLOW);
-        // 一排星：得到的一颗一颗亮起来。
+        // A row of stars: the stars of this round light up one by one.
         let x0 = (W as i32 - 10 * 22) / 2;
         for i in 0..ROUND {
             let lit = (i as u8) < stars && t > 10 + i as u32 * 6;
@@ -389,7 +391,7 @@ impl Game {
     }
 }
 
-/// 一行大字，横着放中间，带一圈黑边。
+/// A line of big text, centered, with a black outline.
 fn big(f: &mut Frame, y: i32, s: &str, k: i32, c: u8) {
     let w = FONT.width(s) * k;
     big_at(f, (W as i32 - w) / 2, y, s, k, c);
@@ -403,7 +405,7 @@ fn big_at(f: &mut Frame, x: i32, y: i32, s: &str, k: i32, c: u8) {
     f.blit(&FONT.sprite(s, c).scaled(k), x, y, false);
 }
 
-/// 一串大数字（自己画的那套），带一圈黑边。
+/// A string of big digits (our own set) with a black outline.
 fn big_num(f: &mut Frame, x: i32, y: i32, s: &str, k: i32, c: u8) {
     let edge = numbers(s, INK).scaled(k);
     for (ox, oy) in [(-2, 0), (2, 0), (0, -2), (0, 2), (2, 2)] {
@@ -412,7 +414,7 @@ fn big_num(f: &mut Frame, x: i32, y: i32, s: &str, k: i32, c: u8) {
     f.blit(&numbers(s, c).scaled(k), x, y, false);
 }
 
-/// 圆角的框，黑边。
+/// A box with round corners and a black edge.
 fn bubble(f: &mut Frame, x: i32, y: i32, w: i32, h: i32, c: u8) {
     f.rect(x + 2, y, w - 4, h, INK);
     f.rect(x, y + 2, w, h - 4, INK);
@@ -422,7 +424,7 @@ fn bubble(f: &mut Frame, x: i32, y: i32, w: i32, h: i32, c: u8) {
     f.rect(x + 3, y + 1, w - 6, h - 2, c);
 }
 
-/// 底下一行小字：这一屏能按什么。
+/// The small line at the bottom: the keys for this screen.
 fn hint(f: &mut Frame, s: &str) {
     f.text_outlined(&FONT, (W as i32 - FONT.width(s)) / 2, 146, s, WHITE, INK);
 }

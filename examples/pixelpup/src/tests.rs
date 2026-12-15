@@ -2,14 +2,14 @@ use super::pet::*;
 use super::*;
 
 const H8: i64 = 8 * 3600;
-/// 2026-11-14 12:00:00 UTC。测试里时区都给 0：本地钟点就是 UTC 的。
+/// 2026-11-14 12:00:00 UTC. The time zone in all tests is 0: the local hour is the UTC hour.
 const NOON: i64 = 1_794_657_600;
 
 fn at(unix: i64) -> Time {
     Time::at(unix, 0)
 }
 
-/// 一个白天开着的 app，小狗是刚领养的。
+/// An app that is open in the day, with a dog that was just adopted.
 fn home(now: i64) -> Game {
     vibeplay::erase(SAVE);
     Game::new(at(now))
@@ -40,7 +40,7 @@ fn once_a_second_is_the_same_as_once_at_the_end() {
     }
     b.catch_up(7 + H8);
     assert_eq!(a, b);
-    // 不到一分钟的零头留着，不丢。
+    // The remainder of less than one minute is kept, not lost.
     let mut c = Pet::new(0);
     c.catch_up(59);
     assert_eq!((c.food, c.last), (80_000, 0));
@@ -54,10 +54,10 @@ fn a_long_absence_counts_at_most_twelve_hours() {
     let mut twelve = full;
     twelve.catch_up(CAP);
     let gap = full.catch_up(3 * 86_400);
-    assert_eq!(gap, 3 * 86_400, "离开的真时间照样回");
+    assert_eq!(gap, 3 * 86_400, "the real time away is still returned");
     assert_eq!((full.food, full.fun), (twelve.food, twelve.fun));
-    assert!(full.food > 0, "出门三天回来，狗饿了，但没空");
-    assert_eq!(full.last, 3 * 86_400, "超过上限的直接跳到现在");
+    assert!(full.food > 0, "after three days away, the dog is hungry but not empty");
+    assert_eq!(full.last, 3 * 86_400, "above the limit, the time goes directly to now");
 }
 
 #[test]
@@ -70,10 +70,10 @@ fn a_clock_set_back_takes_nothing() {
 #[test]
 fn night_is_ten_to_seven() {
     for h in [22, 23, 0, 3, 6] {
-        assert!(is_night(h), "{h} 点");
+        assert!(is_night(h), "hour {h}");
     }
     for h in [7, 8, 12, 21] {
-        assert!(!is_night(h), "{h} 点");
+        assert!(!is_night(h), "hour {h}");
     }
     assert!(is_night(at(NOON + 11 * 3600).hour));
     assert!(!is_night(at(NOON).hour));
@@ -140,7 +140,7 @@ fn a_sleeping_pup_only_grumbles() {
 
 #[test]
 fn reopening_catches_up_and_says_how_long() {
-    // 用 Game::new 读存档：先存一只八小时前的狗。
+    // Read the save data with Game::new: first save a dog from eight hours ago.
     let old = Pet::new(NOON - H8);
     vibeplay::save(SAVE, old.encode().as_bytes());
     let g = Game::new(at(NOON));

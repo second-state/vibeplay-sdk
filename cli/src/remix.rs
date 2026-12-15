@@ -1,5 +1,5 @@
-//! `vibeplay remix`：拿集市上公开了源码的游戏，起一个新游戏，记下改自哪一版（QingOS ADR 0045）。
-//! 只能改集市上最新的那一版：列表里有它源码的 sha256，下载以后对得上才解开。
+//! `vibeplay remix`: take a Market game with public source, start a new game from it, and record the version it came from (QingOS ADR 0045).
+//! Only the latest version in the Market can be remixed: the list has the sha256 of its source. The download is unpacked only if it matches.
 
 use crate::pick;
 use anyhow::{bail, Context, Result};
@@ -8,13 +8,13 @@ use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::{Component, Path};
 
-/// 新游戏的 `Cargo.toml` 没有这两节就加上：自己一个工作区，release 编得小。和 `vibeplay new` 的一样。
+/// If the `Cargo.toml` of the new game does not have these two sections, add them: its own workspace, and a small release build. The same as `vibeplay new`.
 const WORKSPACE: &str = "
-# 游戏自己一个工作区：放在别的 Rust 项目里也不串。
+# The game is its own workspace, so it does not mix with another Rust project around it.
 [workspace]
 ";
 const PROFILE: &str = "
-# 编成 wasm 用 release：小、快。
+# The wasm build uses release: small and fast.
 [profile.release]
 opt-level = \"z\"
 lto = true
@@ -23,7 +23,7 @@ strip = true
 panic = \"abort\"
 ";
 
-/// 名字的规矩和 `vibeplay new` 一样：目录名就是游戏的名字。
+/// The rules for a name are the same as in `vibeplay new`: the directory name is the game name.
 fn valid_name(n: &str) -> bool {
     (2..=32).contains(&n.len()) && n.starts_with(|c: char| c.is_ascii_lowercase()) && n.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
@@ -78,7 +78,7 @@ pub fn remix(name: &str, dir: Option<&Path>, market: &str) -> Result<()> {
     Ok(())
 }
 
-/// 解开源码。只解普通文件，路径不能往上走、不能是绝对路径。
+/// Unpack the source. Only regular files. A path cannot go up and cannot be absolute.
 fn unpack(bytes: &[u8], dir: &Path) -> Result<()> {
     let mut t = tar::Archive::new(flate2::read::GzDecoder::new(bytes));
     for f in t.entries()? {
@@ -99,7 +99,7 @@ fn unpack(bytes: &[u8], dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// 换成新游戏：名字、版本、`from`。app.toml 一行一行改，留着作者的注释。
+/// Turn it into the new game: name, version, `from`. Edit app.toml line by line, to keep the comments of the author.
 fn rename(dir: &Path, new: &str, from: &str) -> Result<()> {
     let path = dir.join("app.toml");
     let text = std::fs::read_to_string(&path).context(pick("源码里没有 app.toml", "The source code has no app.toml."))?;
@@ -125,7 +125,7 @@ fn rename(dir: &Path, new: &str, from: &str) -> Result<()> {
                 "from" => continue,
                 "version" => {
                     out.push("version   = \"0.1.0\"".into());
-                    out.push(format!("from      = \"{from}\"   # 改自哪个游戏的哪一版：集市上会写出来"));
+                    out.push(format!("from      = \"{from}\"   # the game and version this came from: the Market shows it"));
                     wrote_from = true;
                     continue;
                 }
@@ -157,7 +157,7 @@ fn rename(dir: &Path, new: &str, from: &str) -> Result<()> {
         s.push_str(PROFILE);
     }
     std::fs::write(&path, s)?;
-    // 编出来的东西不进 git，和 vibeplay new 的一样。
+    // Build output does not go into git. The same as in vibeplay new.
     std::fs::write(dir.join(".gitignore"), "/target\n/bin\n/dist\n/save\n*.png\n!/assets/*.png\n")?;
     Ok(())
 }
@@ -172,7 +172,7 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(
             d.join("app.toml"),
-            "[app]\nname      = \"skyfire\"\ntitle     = \"Skyfire\"   # 名字\nversion   = \"0.1.1\"\ncommand   = \"bin/skyfire.cwasm\"\nlicense = \"MIT\"\n",
+            "[app]\nname      = \"skyfire\"\ntitle     = \"Skyfire\"   # the name\nversion   = \"0.1.1\"\ncommand   = \"bin/skyfire.cwasm\"\nlicense = \"MIT\"\n",
         )
         .unwrap();
         std::fs::write(d.join("Cargo.toml"), "[package]\nname = \"skyfire\"\nversion = \"0.3.0\"\nedition = \"2021\"\n\n[dependencies]\nvibeplay = { git = \"x\", tag = \"v0.3.0\" }\n").unwrap();
@@ -180,7 +180,7 @@ mod tests {
     }
 
     #[test]
-    fn rename_换名字_版本_记下_from_留着注释() {
+    fn rename_sets_name_version_and_from_and_keeps_comments() {
         let d = game("rename");
         rename(&d, "my-sky", "skyfire@0.1.1").unwrap();
         let app = std::fs::read_to_string(d.join("app.toml")).unwrap();
@@ -190,7 +190,7 @@ mod tests {
         assert_eq!(v["app"]["version"].as_str(), Some("0.1.0"));
         assert_eq!(v["app"]["from"].as_str(), Some("skyfire@0.1.1"));
         assert_eq!(v["app"]["license"].as_str(), Some("MIT"));
-        assert!(app.contains("# 名字"));
+        assert!(app.contains("# the name"));
         let c: toml::Table = std::fs::read_to_string(d.join("Cargo.toml")).unwrap().parse().unwrap();
         assert_eq!(c["package"]["name"].as_str(), Some("my-sky"));
         assert_eq!(c["package"]["version"].as_str(), Some("0.1.0"));
@@ -199,7 +199,7 @@ mod tests {
     }
 
     #[test]
-    fn rename_改过的再改_from_换成新的() {
+    fn rename_again_replaces_from() {
         let d = game("again");
         rename(&d, "sky-a", "skyfire@0.1.1").unwrap();
         rename(&d, "sky-b", "sky-a@0.1.0").unwrap();
@@ -210,7 +210,7 @@ mod tests {
     }
 
     #[test]
-    fn unpack_不解往上走的路径() {
+    fn unpack_refuses_paths_that_go_up() {
         let mut t = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
         let mut h = tar::Header::new_gnu();
         h.set_size(1);
@@ -225,7 +225,7 @@ mod tests {
     }
 
     #[test]
-    fn 名字的规矩() {
+    fn name_rules() {
         assert!(valid_name("my-sky"));
         assert!(!valid_name("My-sky"));
         assert!(!valid_name("s"));

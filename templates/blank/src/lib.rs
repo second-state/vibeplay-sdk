@@ -1,11 +1,11 @@
-//! 一个最小的游戏：十字键走，捡星星，三十秒看能捡几颗。最高分存档。
-//! 从这里改起：画面在 `draw`，规则在 `step`，颜色在 `PALETTE`。
+//! A very small game: move with the D-pad and catch stars for thirty seconds. It saves the best score.
+//! Start your changes here: the drawing is in `draw`, the rules are in `step`, the colors are in `PALETTE`.
 
 use std::sync::Mutex;
 use vibeplay::full::{key, lang, Channel, Frame, Keys, Music, Song, Sprite, Track, H, W};
 use vibeplay::FONT;
 
-// 调色板：格子编号起名字，画的时候只写名字。第 0 格是背景，精灵里的 0 是透明。
+// The palette: give each index a name, and use only the names when you draw. Index 0 is the background. In a sprite, 0 is transparent.
 const SKY: u8 = 0;
 const INK: u8 = 1;
 const WHITE: u8 = 2;
@@ -15,7 +15,7 @@ const RED: u8 = 5;
 const PALETTE: [(u8, [u8; 3]); 6] =
     [(SKY, [24, 28, 64]), (INK, [12, 12, 20]), (WHITE, [240, 240, 232]), (GOLD, [255, 208, 64]), (SKIN, [248, 184, 136]), (RED, [216, 56, 72])];
 
-/// 一局多少帧：每秒 60 帧，三十秒。
+/// The number of frames in one game: thirty seconds at 60 frames a second.
 const ROUND: u32 = 30 * 60;
 const SAVE: &str = "best";
 
@@ -49,14 +49,14 @@ struct Game {
     keys: Keys,
     music: Music,
     mode: Mode,
-    /// 主角的位置，像素。
+    /// The position of the player, in pixels.
     x: i32,
     y: i32,
     star: (i32, i32),
     score: u32,
     best: u32,
     left: u32,
-    /// 自己的随机数：同样的按键每次跑出来一样。
+    /// Our own random numbers: the same keys give the same result each time.
     seed: u32,
     hero: Sprite,
     star_art: Sprite,
@@ -93,7 +93,7 @@ impl Game {
         ((self.seed >> 16) % n) as i32
     }
 
-    /// 走一帧。
+    /// Run one frame.
     fn step(&mut self) {
         match self.mode {
             Mode::Title | Mode::Over => {
@@ -134,9 +134,9 @@ impl Game {
         f.clear(SKY);
         match self.mode {
             Mode::Title => {
-                // 出字时问系统语言：人在暂停时换了，马上跟着变。
+                // Ask for the system language each time you draw text: if a person changes it during a pause, the text changes at once.
                 let name = lang().pick("STAR CATCH", "捡星星");
-                // 放大到正好放得下，最大 3 倍：名字长了也不出屏。
+                // Make it as large as fits, 3 times at most: a long name does not go off the screen.
                 let k = (232 / FONT.width(name).max(1)).clamp(1, 3);
                 f.blit(&FONT.sprite(name, GOLD).scaled(k), 120 - FONT.width(name) * k / 2, 40, false);
                 f.blit(&self.hero, 112, 92, false);

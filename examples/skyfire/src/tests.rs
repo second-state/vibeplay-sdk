@@ -9,7 +9,7 @@ fn playing(stage: usize) -> Game {
     g
 }
 
-/// 走 n 帧，什么键都不按。
+/// Runs n frames with no keys pressed.
 fn run(g: &mut Game, n: u32) {
     for _ in 0..n {
         g.keys.set(0);
@@ -22,7 +22,7 @@ fn scripts_parse() {
     for s in &STAGES {
         let w = stages::parse(s.script).unwrap();
         assert!(w.len() > 20, "{}", s.name);
-        assert!(w.iter().all(|w| w.at < TOP), "{} 有一条出不来", s.name);
+        assert!(w.iter().all(|w| w.at < TOP), "{} has an entry that never appears", s.name);
     }
     assert!(stages::parse("10 blimp 3 1").is_err());
 }
@@ -57,7 +57,7 @@ fn a_hit_costs_a_life_and_a_power_level() {
     assert!(g.dead > 0);
     run(&mut g, 100);
     assert_eq!(g.dead, 0);
-    assert!(g.invuln > 0, "出来以后一会儿打不着");
+    assert!(g.invuln > 0, "the player is invulnerable for a short time after a respawn");
 }
 
 #[test]
@@ -107,9 +107,9 @@ fn the_scroll_reaches_the_boss() {
         g.keys.set(0);
         g.step();
         n += 1;
-        assert!(n < 7000, "大怪一直不出来");
+        assert!(n < 7000, "the boss never appears");
     }
-    // 一关大约八十多秒。
+    // One stage takes a little more than eighty seconds.
     assert!(n > 60 * 60, "{n}");
 }
 
@@ -126,7 +126,7 @@ fn each_boss_can_be_beaten_and_progress_is_saved() {
         assert!(g.boss.is_some());
         let mut n = 0;
         while g.mode == Mode::Play {
-            // 主角对着还没打掉的一块（最后是芯），按住 A。
+            // Put the player in line with a part that is not destroyed (the core is last), and hold A.
             if let Some(b) = &g.boss {
                 let p = b.parts.iter().find(|p| !p.core && p.hp > 0).unwrap_or_else(|| b.core());
                 g.x = (b.x + p.dx + p.w / 2 - 8) * S;
@@ -136,7 +136,7 @@ fn each_boss_can_be_beaten_and_progress_is_saved() {
             g.keys.set(key::A);
             g.step();
             n += 1;
-            assert!(n < 60 * 120, "第 {stage} 关大怪两分钟没打下来");
+            assert!(n < 60 * 120, "stage {stage}: the boss was not beaten in two minutes");
         }
         assert_eq!(g.mode, Mode::Clear);
         run(&mut g, 2);

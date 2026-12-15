@@ -1,12 +1,12 @@
-//! 曲子，都是自己写的。旋律在方波 1，低音在三角波，鼓在噪声，方波 2 留给音效。
+//! The songs, all our own. Melody on square 1, bass on triangle, drums on noise. Square 2 is free for sound effects.
 
 use vibeplay::full::{Channel, Song, Track};
 
 fn t(ch: Channel, vol: u32, notes: &str) -> Track {
-    Track::parse(ch, vol, notes).expect("曲子写错了")
+    Track::parse(ch, vol, notes).expect("the song has an error")
 }
 
-/// 标题：慢一点，往上走的号角。
+/// Title: a little slow, a rising fanfare.
 pub fn title() -> Song {
     Song::new(
         9,
@@ -18,7 +18,7 @@ pub fn title() -> Song {
     )
 }
 
-/// 第一关：海岸。明快，大调。
+/// Stage 1: the coast. Bright, in a major key.
 pub fn coast() -> Song {
     Song::new(
         7,
@@ -31,7 +31,7 @@ pub fn coast() -> Song {
     )
 }
 
-/// 第二关：沙漠。小调，有点急。
+/// Stage 2: the desert. Minor key, a little urgent.
 pub fn desert() -> Song {
     Song::new(
         7,
@@ -44,7 +44,7 @@ pub fn desert() -> Song {
     )
 }
 
-/// 第三关：夜里的云。安静一点，长音多。
+/// Stage 3: night clouds. Quieter, with many long notes.
 pub fn clouds() -> Song {
     Song::new(
         8,
@@ -57,7 +57,7 @@ pub fn clouds() -> Song {
     )
 }
 
-/// 第四关：要塞。硬，一直往前推。
+/// Stage 4: the fortress. Hard, and always pushing forward.
 pub fn fortress() -> Song {
     Song::new(
         6,
@@ -70,7 +70,7 @@ pub fn fortress() -> Song {
     )
 }
 
-/// 大怪：低音一直在下面滚，旋律一句一句压上来。
+/// Boss: the bass always rolls below, and the melody presses down on it phrase by phrase.
 pub fn boss() -> Song {
     Song::new(
         6,
@@ -83,7 +83,7 @@ pub fn boss() -> Song {
     )
 }
 
-/// 过关：短短一句。
+/// Stage clear: one short phrase.
 pub fn clear() -> Song {
     Song::new(
         8,
@@ -92,12 +92,12 @@ pub fn clear() -> Song {
     )
 }
 
-/// 没命了。
+/// No lives left.
 pub fn over() -> Song {
     Song::new(10, false, vec![t(Channel::Square1, 26, "E5:2 D#5:2 D5:2 C#5:2 C5:6"), t(Channel::Triangle, 40, "A2:2 G#2:2 G2:2 F#2:2 F2:6")])
 }
 
-/// 每关的曲子。
+/// The song of each stage.
 pub fn stage(i: usize) -> Song {
     match i {
         0 => coast(),

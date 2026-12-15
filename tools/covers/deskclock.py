@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""画《桌面时钟》的封面：96×80 的像素画，写到 examples/deskclock/assets/cover.png。
+"""Draw the cover of deskclock: 96×80 pixel art, saved as examples/deskclock/assets/cover.png.
 
-照 tools/game-covers.py 的画法：像素一个一个用代码画，颜色、点阵字、鱼照 app 里的。
-上半是点阵的大字钟（薄荷色主题），下半是白天的鱼缸。封面上不写名字。
+The method is the same as in tools/game-covers.py: the code draws each pixel. The colors, the bitmap digits and the fish are those of the app.
+The top half is a clock with large bitmap digits (the mint theme). The bottom half is the fish tank by day. There is no name on the cover.
 
     python3 tools/covers/deskclock.py
 """
@@ -15,7 +15,7 @@ W, H = 96, 80
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "examples" / "deskclock" / "assets" / "cover.png"
 
-# 4×4 的有序抖动表：两种颜色过渡时一格一格交错。
+# A 4×4 ordered dither table: two colors mix cell by cell where they meet.
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
 
@@ -38,7 +38,7 @@ class Canvas:
                 self.set(xx, yy, c)
 
     def gradient(self, y0, y1, colors, x0=0, x1=W):
-        """y0 到 y1 一段竖着的渐变，几种颜色之间用抖动过渡。"""
+        """A vertical gradient from y0 to y1, with dithering between the colors."""
         n = len(colors) - 1
         for y in range(y0, y1):
             t = (y - y0) / max(1, y1 - y0 - 1) * n
@@ -62,7 +62,7 @@ class Canvas:
 
 
 def art(rows, keys):
-    """字符画变成精灵：一格一个颜色，不在 keys 里的字符是透明。"""
+    """Turn character art into a sprite: one color for each character. Characters that are not in keys are transparent."""
     return [[keys.get(ch) for ch in r] for r in rows]
 
 
@@ -74,7 +74,7 @@ def scale(spr, k):
     return [[c for c in r for _ in range(k)] for r in spr for _ in range(k)]
 
 
-# 和 app 里 DIGITS 一样的点阵字：5×8。
+# The same bitmap digits as DIGITS in the app: 5×8.
 DIGITS = {
     "0": [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
     "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."],
@@ -88,22 +88,22 @@ DIGITS = {
     "9": [".###.", "#...#", "#...#", "#...#", ".####", "....#", "...#.", ".##.."],
 }
 
-# 薄荷色主题：背景、亮的点、暗的点。
+# The mint theme: background, bright dots, dark dots.
 BG, ON, OFF = "#0e161a", "#84f0bc", "#1a322c"
 
-# 和 app 里一样的鱼，朝右。
+# The same fish as in the app, facing right.
 FISH = ["....ff.....", "ff.fbbsb...", "fbfbbbsbbb.", "fbbbbbsbbeb", "fbfbbbsbbb.", "ff..bbsb...", "....ff....."]
 
 
 def digit(c, ch, x, y):
-    """一个点阵字：一个点 2×2，点和点隔 1 个像素。"""
+    """One bitmap digit: each dot is 2×2, with 1 pixel between dots."""
     for r, row in enumerate(DIGITS[ch]):
         for k, bit in enumerate(row):
             c.rect(x + k * 3, y + r * 3, 2, 2, ON if bit == "#" else OFF)
 
 
 def plant(c, x, h, lean):
-    """一棵水草：茎往一边弯，隔几个像素一片叶子。"""
+    """A water plant: the stem bends to one side, with a leaf every few pixels."""
     for i in range(h):
         dx = lean * i * i // (h * h)
         y = 74 - i
@@ -117,7 +117,7 @@ def plant(c, x, h, lean):
 
 def deskclock():
     c = Canvas(BG)
-    # 上半：「10:08」点阵大字，冒号亮着。
+    # The top half: "10:08" in large bitmap digits, with the colon on.
     x = 11
     for i, ch in enumerate("1008"):
         digit(c, ch, x, 6)
@@ -126,22 +126,22 @@ def deskclock():
             c.rect(x + 17, 12, 2, 2, ON)
             c.rect(x + 17, 21, 2, 2, ON)
             x += 25
-    # 下半：鱼缸。玻璃、上面的灯、白天的水。
+    # The bottom half: the fish tank. The glass, the light above it, the water by day.
     c.rect(2, 34, 92, 46, "#465460")
     c.rect(2, 34, 92, 2, "#fafadc")
     c.gradient(37, 74, ["#78c8f0", "#48a0e0", "#2878c8", "#1c58a8"], 4, 92)
-    # 斜着的光。
+    # Slanted light.
     for y in range(37, 60):
         for x in range(4, 92):
             if (x + (y - 37) // 2) % 30 < 3 and (x + y) % 2 == 0:
                 c.set(x, y, "#b0e6fc")
-    # 沙子和小石子。
+    # Sand and small stones.
     for y in range(74, 80):
         for x in range(4, 92):
             c.set(x, y, "#b09460" if (y - 74) * 3 > BAYER[y % 4][x % 4] + 4 else "#d6ba80")
     for x, y in [(10, 77), (30, 78), (52, 76), (70, 78), (84, 77)]:
         c.rect(x, y, 2, 1, "#827468")
-    # 石头和水草。
+    # Rocks and water plants.
     rock = art(
         ["...hhhh...", ".hhrrrrhh.", "hrrrrrrrrr", "rrrrrr..rr", "rrrrrrr.rr"],
         {"h": "#9696a6", "r": "#686878"},
@@ -151,7 +151,7 @@ def deskclock():
     plant(c, 15, 20, -2)
     plant(c, 80, 32, -3)
     plant(c, 86, 22, 2)
-    # 气泡从石头里冒出来。
+    # Bubbles come out of the rocks.
     for x, y, big in [(50, 64, 0), (49, 56, 1), (51, 47, 1), (49, 40, 1)]:
         if big:
             c.rect(x, y, 3, 1, "#dcf4ff")
@@ -160,7 +160,7 @@ def deskclock():
             c.set(x + 3, y + 1, "#dcf4ff")
         else:
             c.rect(x, y, 2, 2, "#dcf4ff")
-    # 三条鱼：橙的、黄的、蓝的，两倍大一条。
+    # Three fish: orange, yellow and blue. One of them is two times larger.
     fish = [
         ({"b": "#ff8028", "f": "#ffdcc8", "s": "#ffffff", "e": "#101018"}, 2, 22, 42, False),
         ({"b": "#ffd440", "f": "#e87828", "s": "#282838", "e": "#101018"}, 1, 62, 52, True),
@@ -174,7 +174,7 @@ def deskclock():
 
 def main():
     deskclock().save(OUT)
-    print(f"{OUT.relative_to(ROOT)}：{W}×{H}")
+    print(f"{OUT.relative_to(ROOT)}: {W}×{H}")
 
 
 if __name__ == "__main__":

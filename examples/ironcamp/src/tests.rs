@@ -1,7 +1,7 @@
 use super::*;
 use std::collections::VecDeque;
 
-/// 开第 `i` 关，跳过出车的光。
+/// Starts stage `i` and skips the start light.
 fn play(i: usize) -> Game {
     let mut g = Game { stage: i, ..Default::default() };
     g.new_game();
@@ -19,7 +19,7 @@ fn me_mut(g: &mut Game) -> &mut Tank {
     g.tanks.iter_mut().find(|t| t.is_player()).unwrap()
 }
 
-/// 按着 `bits` 走 `n` 帧（按键每帧重设）。
+/// Holds `bits` and runs `n` frames (it sets the keys again in each frame).
 fn run(g: &mut Game, bits: u32, n: u32) {
     for _ in 0..n {
         g.keys.set(bits);
@@ -27,7 +27,7 @@ fn run(g: &mut Game, bits: u32, n: u32) {
     }
 }
 
-/// 不算砖墙（能打掉），车从 `from` 能不能开到 `to`。按 8 像素一格找。
+/// Finds whether a tank can drive from `from` to `to` in steps of 8 pixels. Ignores bricks, because shots break them.
 fn reach(g: &Game, from: (i32, i32), to: (i32, i32)) -> bool {
     let solid = |x: i32, y: i32| {
         if x < 0 || y < 0 || x + 16 > FIELD || y + 16 > FIELD {
@@ -62,15 +62,15 @@ fn every_level_loads_and_is_open() {
         let mut g = Game::default();
         g.load_map(i);
         for row in LEVELS[i] {
-            assert_eq!(row.chars().count(), 10, "第 {} 关有一行不是 10 个字", i + 1);
+            assert_eq!(row.chars().count(), 10, "stage {} has a row that is not 10 characters long", i + 1);
         }
-        assert_eq!(MIXES[i].iter().map(|&n| n as usize).sum::<usize>(), PER_STAGE, "第 {} 关不是二十辆", i + 1);
+        assert_eq!(MIXES[i].iter().map(|&n| n as usize).sum::<usize>(), PER_STAGE, "stage {} does not have twenty enemy tanks", i + 1);
         for &at in GATES.iter().chain(HOMES.iter()) {
-            assert!(!g.blocked(at.0, at.1, 16, 16), "第 {} 关 {:?} 被挡住", i + 1, at);
+            assert!(!g.blocked(at.0, at.1, 16, 16), "stage {}: {:?} is blocked", i + 1, at);
         }
-        // 每个出口都开得到营地外面（营地上面那格），一号车也开得到。
+        // Each gate has a path to the block just above the camp, and so does the player 1 start point.
         for &at in GATES.iter().chain(HOMES.iter()) {
-            assert!(reach(&g, at, (72, 120)), "第 {} 关从 {:?} 到不了营地", i + 1, at);
+            assert!(reach(&g, at, (72, 120)), "stage {}: no path from {:?} to the camp", i + 1, at);
         }
     }
 }
@@ -79,7 +79,8 @@ fn every_level_loads_and_is_open() {
 fn a_shot_takes_a_strip_off_a_brick() {
     let mut g = play(0);
     g.tanks.retain(|t| t.is_player());
-    // 第一关左数第二列从第 1 行到第 4 行是砖：像素 x 16..32、y 16..80。车放在下面朝上打。
+    // In the first stage, the second column from the left is brick from row 1 to row 4 (rows count from 0):
+    // pixels x 16..32, y 16..80. Put the tank below it and fire up.
     let t = me_mut(&mut g);
     (t.x, t.y, t.dir) = (16, 80, Dir::Up);
     assert!(g.bricks[19][4] && g.bricks[18][4]);
@@ -87,7 +88,7 @@ fn a_shot_takes_a_strip_off_a_brick() {
     for _ in 0..30 {
         g.move_shots();
     }
-    // 最下面那排小块（第 19 排）打掉了 16 像素宽，上面那排还在。
+    // The lowest row of small pieces (row 19) lost a strip 16 pixels wide. The row above it is still there.
     assert!((4..8).all(|mx| !g.bricks[19][mx]), "{:?}", &g.bricks[19][..10]);
     assert!((4..8).all(|mx| g.bricks[18][mx]));
 }
@@ -96,15 +97,15 @@ fn a_shot_takes_a_strip_off_a_brick() {
 fn steel_and_water_stop_a_tank_and_steel_stops_a_shot() {
     let mut g = play(2);
     g.tanks.retain(|t| t.is_player());
-    // 第三关第 4 行是水：y 48..64。
+    // In the third stage, the fourth row is water: y 48..64.
     assert_eq!(g.ground[6][0], Ground::Water);
     let t = me_mut(&mut g);
     (t.x, t.y, t.dir) = (0, 72, Dir::Up);
     for _ in 0..40 {
         g.drive(0, Dir::Up, 16);
     }
-    assert_eq!(me(&g).y, 64, "开进水里了");
-    // 第一关中间的钢：打不掉。
+    assert_eq!(me(&g).y, 64, "the tank went into the water");
+    // The steel in the middle of the first stage: a shot does not break it.
     let mut g = play(0);
     g.tanks.retain(|t| t.is_player());
     assert_eq!(g.ground[6][8], Ground::Steel);
@@ -116,7 +117,7 @@ fn steel_and_water_stop_a_tank_and_steel_stops_a_shot() {
     }
     assert_eq!(g.ground[6][8], Ground::Steel);
     assert!(g.shots.is_empty());
-    // 火力满了打得掉。
+    // At full power, a shot breaks it.
     me_mut(&mut g).level = 3;
     g.fire(0);
     for _ in 0..30 {
@@ -129,7 +130,7 @@ fn steel_and_water_stop_a_tank_and_steel_stops_a_shot() {
 fn turning_snaps_to_the_grid() {
     let mut g = play(0);
     g.tanks.retain(|t| t.is_player());
-    // 第一关第 0 行是空的：在 y = 3 往右开，再往下拐，对齐到 y = 0。
+    // In the first stage, row 0 is empty. At y = 3, turn right: the tank aligns to y = 0. Then turn down at x = 5.
     let t = me_mut(&mut g);
     (t.x, t.y, t.dir) = (0, 3, Dir::Up);
     g.drive(0, Dir::Right, 16);
@@ -137,7 +138,7 @@ fn turning_snaps_to_the_grid() {
     let t = me_mut(&mut g);
     (t.x, t.y, t.dir) = (5, 0, Dir::Right);
     g.drive(0, Dir::Down, 16);
-    assert_eq!(me(&g).x, 8, "5 离 8 近");
+    assert_eq!(me(&g).x, 8, "5 is nearer to 8");
 }
 
 #[test]
@@ -145,13 +146,13 @@ fn shield_saves_the_player_and_base_hit_ends_the_game() {
     let mut g = play(0);
     let lives = g.lives[0];
     let (x, y) = (me(&g).x, me(&g).y);
-    // 刚出来有护盾：敌车的子弹打中也没事。
+    // A new tank has a shield: an enemy shot does nothing.
     assert!(me(&g).shield > 0);
     g.shots.push(Shot { x: x + 6, y: y + 2, dir: Dir::Down, owner: 99, from_player: false, speed: 3, pierce: false, alive: true });
     g.move_shots();
     g.move_shots();
     assert!(g.tanks.iter().any(|t| t.is_player()));
-    // 没护盾：打中少一条命。
+    // Without a shield: a hit costs one life.
     me_mut(&mut g).shield = 0;
     g.shots.push(Shot { x: x + 6, y: y + 2, dir: Dir::Down, owner: 99, from_player: false, speed: 3, pierce: false, alive: true });
     g.move_shots();
@@ -159,9 +160,9 @@ fn shield_saves_the_player_and_base_hit_ends_the_game() {
     assert!(!g.tanks.iter().any(|t| t.is_player()));
     assert_eq!(g.lives[0], lives - 1);
     assert!(g.over.is_none());
-    // 打中营地：输了。
+    // A shot hits the camp: the game is lost.
     g.shots.push(Shot { x: BASE.0 + 6, y: BASE.1 - 6, dir: Dir::Down, owner: 99, from_player: false, speed: 3, pierce: false, alive: true });
-    // 营地上面那圈砖先挡着：拿掉它。
+    // The brick ring above the camp is in the way: remove it.
     for &(cx, cy) in &RING {
         g.set_brick_cell(cx, cy, false);
     }
@@ -195,7 +196,7 @@ fn shovel_turns_the_ring_to_steel_and_back() {
 fn clock_freezes_enemies() {
     let mut g = play(0);
     run(&mut g, 0, 120);
-    let e = g.tanks.iter().find(|t| !t.is_player() && t.active()).cloned().expect("有敌车出来了");
+    let e = g.tanks.iter().find(|t| !t.is_player() && t.active()).cloned().expect("an enemy tank came out");
     let i = g.tanks.iter().position(|t| t.is_player()).unwrap();
     g.apply(Bonus::Clock, i);
     run(&mut g, 0, 100);
@@ -215,7 +216,7 @@ fn bomb_and_power_up() {
     let i = g.tanks.iter().position(|t| t.is_player()).unwrap();
     g.apply(Bonus::Bomb, i);
     assert_eq!(g.tanks.iter().filter(|t| !t.is_player() && t.active()).count(), 0);
-    // 火力 2 能连打两发。
+    // Power 2 can fire two shots at one time.
     let i = g.tanks.iter().position(|t| t.is_player()).unwrap();
     me_mut(&mut g).spawn = 0;
     g.fire(i);
@@ -261,7 +262,7 @@ fn twenty_enemies_with_three_carriers() {
     assert_eq!(g.queue.len(), PER_STAGE);
     let mut carriers = 0;
     let mut seen = 0;
-    // 打掉出来的车，一直到二十辆都出来。
+    // Remove each tank that comes out, until all twenty are out.
     for _ in 0..20000 {
         g.keys.set(0);
         g.step();

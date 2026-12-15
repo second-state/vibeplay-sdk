@@ -1,4 +1,4 @@
-//! 调色板、精灵、地图块。精灵用字符画，地图块用代码按格子画（一格 16 像素）。
+//! The palette, the sprites, and the map tiles. Sprites are character art. Code draws the map tiles (16 pixels square).
 
 use vibeplay::full::Sprite;
 
@@ -43,7 +43,7 @@ pub const GREEN: u8 = 37;
 pub const GRAY: u8 = 38;
 pub const DUNE: u8 = 39;
 pub const LAMP: u8 = 40;
-/// 被打中闪一下的白。
+/// The white flash when a shot hits.
 pub const FLASH: u8 = 41;
 
 pub const PALETTE: [(u8, [u8; 3]); 42] = [
@@ -91,7 +91,7 @@ pub const PALETTE: [(u8, [u8; 3]); 42] = [
     (FLASH, [0xff, 0xff, 0xff]),
 ];
 
-/// 主角的战机「烈风」：红白，机头朝上。`flame` 换着画尾焰。
+/// The player's fighter, Blaze: red and white, nose up. `flame` alternates the two exhaust flames.
 pub fn hero(flame: bool) -> Sprite {
     let tail = if flame { "......oyyo......" } else { ".......oo......." };
     Sprite::art(
@@ -117,7 +117,7 @@ pub fn hero(flame: bool) -> Sprite {
     )
 }
 
-/// 小飞镖：绿色的小战斗机，机头朝下。
+/// Dart: a small green fighter, nose down.
 pub fn dart() -> Sprite {
     Sprite::art(
         &["....kk....", "...kggk...", "k..kggk..k", "kgkgggggkg", ".kgGGGGgk.", "..kgyygk..", "...kggk...", "....kk...."],
@@ -125,7 +125,7 @@ pub fn dart() -> Sprite {
     )
 }
 
-/// 俯冲机：紫色，翅膀往后掠。
+/// Swoop plane: purple, with swept-back wings.
 pub fn swoop() -> Sprite {
     Sprite::art(
         &[
@@ -142,7 +142,7 @@ pub fn swoop() -> Sprite {
     )
 }
 
-/// 轰炸机：大的，墨绿，四个发动机。
+/// Bomber: large, dark green, four engines.
 pub fn bomber() -> Sprite {
     Sprite::art(
         &[
@@ -169,7 +169,7 @@ pub fn bomber() -> Sprite {
     )
 }
 
-/// 运输机：橙色，打下来掉东西。
+/// Carrier: orange. It drops an item when you shoot it down.
 pub fn carrier() -> Sprite {
     Sprite::art(
         &[
@@ -187,7 +187,7 @@ pub fn carrier() -> Sprite {
     )
 }
 
-/// 浮雷：一圈刺，打爆了往八个方向崩子弹。
+/// Mine: a ring of spikes. When it explodes, it sends bullets in eight directions.
 pub fn mine(lit: bool) -> Sprite {
     let c = if lit { LAMP } else { RED_LO };
     Sprite::art(
@@ -196,7 +196,7 @@ pub fn mine(lit: bool) -> Sprite {
     )
 }
 
-/// 地面炮台的底座。炮管照方向另外画。
+/// The base of a ground turret. Other code draws the barrel, because its direction changes.
 pub fn turret_base() -> Sprite {
     Sprite::art(
         &[
@@ -219,7 +219,7 @@ pub fn turret_base() -> Sprite {
     )
 }
 
-/// 东西：P 加火力，B 加炸弹，星是分。
+/// Items: P adds firepower, B adds a bomb, and the star gives points.
 pub fn item(kind: u8) -> Sprite {
     let (c, hi) = match kind {
         0 => (RED, RED_HI),
@@ -232,7 +232,7 @@ pub fn item(kind: u8) -> Sprite {
     )
 }
 
-/// 一格地图块：底色 `base` 上撒点 `dots` 色的斑，`seed` 定斑的位置。
+/// One map tile: spots of color `dots` on the base color `base`. `seed` sets the positions of the spots.
 fn speckle(base: u8, dots: u8, seed: u32, every: u32) -> Sprite {
     let mut px = vec![base; 256];
     let mut s = seed.wrapping_mul(2654435761) | 1;
@@ -251,9 +251,9 @@ fn rows(rows: &[&str], colors: &[(char, u8)]) -> Sprite {
     Sprite::art(rows, colors)
 }
 
-/// 每关的地图块，下标就是地图里格子的值（0 不画，露出底色）。
-/// 第一关：1 浪、2 沙、3 草、4 礁石。第二关：1 沙丘、2 石头、3 路、4 废墟。
-/// 第三关：1 云、2 亮的云、3 星。第四关：1 甲板、2 通风口、3 灯、4 管子。
+/// The map tiles of each stage. The index is the cell value in the map (0 draws nothing and shows the base color).
+/// Stage 1: 1 waves, 2 sand, 3 grass, 4 reef. Stage 2: 1 dunes, 2 rocks, 3 road, 4 ruins.
+/// Stage 3: 1 cloud, 2 bright cloud, 3 stars. Stage 4: 1 deck, 2 vent, 3 lamp, 4 pipe.
 pub fn tiles(stage: usize) -> Vec<Sprite> {
     let blank = Sprite { w: 16, h: 16, px: vec![0; 256] };
     match stage {

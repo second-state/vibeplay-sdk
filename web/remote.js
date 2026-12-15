@@ -1,5 +1,5 @@
-// 网页版拉一个 .vp 再玩（集市的网页用）：地址写 ?pkg=<包的地址>。
-// 包是 gzip 的 tar：解开，取 bin/<名字>.wasm 和 assets/ 下的素材，交给 player.js（照 window.VP 的样子）。
+// The web version that gets a .vp and then plays it (the Market web page uses it). The address has ?pkg=<package address>.
+// The package is a gzip tar: unpack it, take bin/<name>.wasm and the files in assets/, and give them to player.js (in the form of window.VP).
 (async () => {
   "use strict";
   const status = document.getElementById("status");

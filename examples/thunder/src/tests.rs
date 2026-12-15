@@ -1,7 +1,7 @@
 use super::*;
 use std::collections::{HashSet, VecDeque};
 
-/// 开第 `i` 关，直接到打的那一步。
+/// Open stage `i` and go directly to the play mode.
 fn play(i: usize) -> Game {
     let mut g = Game { level: i, ..Default::default() };
     g.new_game();
@@ -9,7 +9,7 @@ fn play(i: usize) -> Game {
     g
 }
 
-/// 按着 `bits` 走 `n` 帧。
+/// Hold `bits` for `n` frames.
 fn run(g: &mut Game, bits: u32, n: u32) {
     for _ in 0..n {
         g.keys.set(bits);
@@ -17,7 +17,7 @@ fn run(g: &mut Game, bits: u32, n: u32) {
     }
 }
 
-/// 一块平地上的空关：主角站在 (32, 90)，地面在第 7 行。
+/// An empty stage with flat ground: the hero starts at (32, 90), and the ground is at row 7.
 fn flat() -> Game {
     let mut g = play(0);
     g.map = vec![vec![EMPTY; 60]; 10];
@@ -49,20 +49,21 @@ fn every_level_is_well_formed() {
     for l in &LEVELS {
         let rows = levels::rows(l);
         let w = rows[0].len();
-        assert!(rows.iter().all(|r| r.len() == w), "{} 每行要一样宽", l.name);
+        assert!(rows.iter().all(|r| r.len() == w), "{}: all rows must have the same width", l.name);
         if l.vertical {
-            assert_eq!(w, 15, "{} 竖着的关一屏宽", l.name);
+            assert_eq!(w, 15, "{}: a vertical stage is one screen wide", l.name);
         } else {
             assert_eq!(rows.len(), 10, "{}", l.name);
         }
         let count = |c: char| rows.iter().map(|r| r.matches(c).count()).sum::<usize>();
-        assert_eq!(count('@'), 1, "{} 一个起点", l.name);
-        assert_eq!(count('X'), 1, "{} 一个大怪", l.name);
-        assert!(count('C') + count('P') >= 4, "{} 至少四个掉勋章的地方", l.name);
+        assert_eq!(count('@'), 1, "{}: one start", l.name);
+        assert_eq!(count('X'), 1, "{}: one boss", l.name);
+        assert!(count('C') + count('P') >= 4, "{}: at least four places that drop medals", l.name);
     }
 }
 
-/// 照主角跳得多高多远，从起点一格一格找，走得到大怪的场地。桥当它已经炸了：下面的水接得住。
+/// Search tile by tile from the start, with the jump height and distance of the hero. The search must reach the boss arena.
+/// Treat the bridges as destroyed: the water below catches the hero.
 #[test]
 fn every_level_can_reach_the_boss() {
     for (li, l) in LEVELS.iter().enumerate() {
@@ -100,7 +101,7 @@ fn every_level_can_reach_the_boss() {
         let (bx, by) = (g.boss_at.0 / T, g.boss_at.1 / T);
         let reached = if l.vertical { seen.iter().any(|p| p.1 <= 8) } else { seen.iter().any(|p| p.0 >= bx - 4) };
         let far = if l.vertical { seen.iter().map(|p| p.1).min().unwrap() } else { seen.iter().map(|p| p.0).max().unwrap() };
-        assert!(reached, "{} 从起点走不到大怪（{bx},{by}）：最远到 {far}", l.name);
+        assert!(reached, "{}: no path from the start to the boss ({bx},{by}): the farthest point is {far}", l.name);
     }
 }
 
@@ -110,7 +111,7 @@ fn jumping_is_a_fixed_arc_with_a_spin() {
     let (_, y0) = g.hero.px();
     g.keys.set(key::A);
     g.step();
-    assert!(g.hero.spin, "跳起来翻跟头");
+    assert!(g.hero.spin, "A jump is a somersault");
     let mut top = y0;
     for _ in 0..60 {
         g.keys.set(0);
@@ -118,8 +119,8 @@ fn jumping_is_a_fixed_arc_with_a_spin() {
         top = top.min(g.hero.px().1);
     }
     let rise = y0 - top;
-    assert!((36..=44).contains(&rise), "跳得高 2 格多一点：{rise}");
-    assert!(g.hero.ground && !g.hero.spin && g.hero.px().1 == y0, "落回地上");
+    assert!((36..=44).contains(&rise), "The jump height is a little more than 2 tiles: {rise}");
+    assert!(g.hero.ground && !g.hero.spin && g.hero.px().1 == y0, "The hero lands on the ground again");
 }
 
 #[test]
@@ -128,17 +129,17 @@ fn down_lies_flat_and_dodges_high_shots() {
     run(&mut g, key::DOWN, 2);
     assert!(g.hero.prone);
     let b = g.hero.hurt_box();
-    assert!(b.1 >= 104, "趴下以后身子很矮：{b:?}");
-    // 齐胸高飞过来的子弹打不着。
+    assert!(b.1 >= 104, "The prone body is low: {b:?}");
+    // A bullet at chest height misses.
     let (hx, hy) = g.hero.px();
     g.eshots.push(EShot { x: (hx + 30) * FX, y: (hy + 8) * FX, vx: -512, vy: 0, kind: EKind::Bullet, bounces: 0, gone: false });
     run(&mut g, key::DOWN, 30);
-    assert_eq!(g.hero.dead, 0, "趴着躲过去了");
-    // 趴着开枪，子弹贴着地飞。
+    assert_eq!(g.hero.dead, 0, "The prone hero dodges the bullet");
+    // A shot from prone flies near the ground.
     g.keys.set(key::DOWN | key::B);
     g.step();
     let s = g.shots.last().unwrap();
-    assert!(px(s.y) > hy + 14, "子弹低：{}", px(s.y));
+    assert!(px(s.y) > hy + 14, "The bullet is low: {}", px(s.y));
 }
 
 #[test]
@@ -149,15 +150,15 @@ fn down_and_a_drops_through_a_ledge() {
     }
     g.hero = Hero::new(32, 80 - HH);
     run(&mut g, 0, 3);
-    assert!(g.hero.ground && g.hero.px().1 == 80 - HH, "站在台子上");
+    assert!(g.hero.ground && g.hero.px().1 == 80 - HH, "The hero stands on the ledge");
     g.keys.set(key::DOWN | key::A);
     g.step();
     run(&mut g, 0, 40);
-    assert_eq!(g.hero.px().1, 112 - HH, "掉到下面的地上");
-    // 从下面跳上去。
+    assert_eq!(g.hero.px().1, 112 - HH, "The hero drops to the ground below");
+    // Jump up from below.
     run(&mut g, key::A, 1);
     run(&mut g, 0, 30);
-    assert!(g.hero.ground && g.hero.px().1 == 80 - HH, "从下面跳得上台子：{}", g.hero.px().1);
+    assert!(g.hero.ground && g.hero.px().1 == 80 - HH, "The hero can jump up to the ledge from below: {}", g.hero.px().1);
 }
 
 #[test]
@@ -172,10 +173,10 @@ fn eight_ways_to_aim() {
         g.step();
         g.keys.set(bits | key::B);
         g.step();
-        let s = g.shots.last().expect("打出去一发");
+        let s = g.shots.last().expect("One shot fires");
         assert_eq!(angle_to(s.vx, s.vy, 1), want, "{bits:b}");
     }
-    // 在空中按下：往正下打。
+    // DOWN in the air: shoot straight down.
     g.shots.clear();
     run(&mut g, key::A, 1);
     run(&mut g, 0, 4);
@@ -192,8 +193,8 @@ fn each_gun_fires_its_own_way() {
     let mut g = flat();
     g.hero.weapon = Weapon::Spread;
     run(&mut g, key::B, 1);
-    assert_eq!(g.shots.len(), 5, "散弹一次五发");
-    // 按住 B 一秒，数打出去几发。
+    assert_eq!(g.shots.len(), 5, "The spread gun fires five bullets at a time");
+    // Hold B for one second and count the shots.
     let fired = |g: &mut Game, w: Weapon| {
         g.shots.clear();
         g.hero.weapon = w;
@@ -208,9 +209,9 @@ fn each_gun_fires_its_own_way() {
     };
     let machine = fired(&mut g, Weapon::Machine);
     let normal = fired(&mut g, Weapon::Normal);
-    assert!(machine >= 9, "机枪按住连发：{machine}");
-    assert!((4..=5).contains(&normal), "普通枪按住慢慢连发：{normal}");
-    // 激光穿过一排兵。
+    assert!(machine >= 9, "The machine gun fires continuously while B is down: {machine}");
+    assert!((4..=5).contains(&normal), "The normal gun fires slowly while B is down: {normal}");
+    // The laser goes through a row of soldiers.
     g.shots.clear();
     g.hero.weapon = Weapon::Laser;
     let (hx, hy) = g.hero.px();
@@ -221,7 +222,7 @@ fn each_gun_fires_its_own_way() {
     run(&mut g, 0, 30);
     run(&mut g, key::B, 1);
     run(&mut g, 0, 40);
-    assert!(g.mobs.iter().all(|m| m.hp <= 0), "一发激光打倒三个：{:?}", g.mobs.iter().map(|m| m.hp).collect::<Vec<_>>());
+    assert!(g.mobs.iter().all(|m| m.hp <= 0), "One laser shot kills all three: {:?}", g.mobs.iter().map(|m| m.hp).collect::<Vec<_>>());
 }
 
 #[test]
@@ -233,15 +234,15 @@ fn a_shot_pod_drops_a_medal_that_changes_the_gun() {
     g.mobs[i].vx = 0;
     g.mobs[i].home.1 = hy - 20;
     g.kill_mob(i);
-    let m = g.mobs.iter().find(|m| m.kind == Kind::Medal).expect("掉了勋章");
+    let m = g.mobs.iter().find(|m| m.kind == Kind::Medal).expect("A medal drops");
     assert_eq!(m.letter, 'S');
     run(&mut g, 0, 60);
-    let m = g.mobs.iter().find(|m| m.kind == Kind::Medal).expect("勋章落到地上");
+    let m = g.mobs.iter().find(|m| m.kind == Kind::Medal).expect("The medal lands on the ground");
     assert!(m.ground);
     let mx = m.px().0;
     g.hero.x = (mx - 2) * FX;
     run(&mut g, 0, 2);
-    assert_eq!(g.hero.weapon, Weapon::Spread, "拿到散弹");
+    assert_eq!(g.hero.weapon, Weapon::Spread, "The hero gets the spread gun");
     assert!(g.mobs.iter().all(|m| m.kind != Kind::Medal));
 }
 
@@ -253,10 +254,10 @@ fn pillbox_only_takes_hits_while_open() {
     g.mobs[i].timer = 0;
     run(&mut g, 0, 1);
     assert_eq!(g.mobs[i].state, 0);
-    assert!(g.mobs[i].weak().is_none(), "关着打不着");
+    assert!(g.mobs[i].weak().is_none(), "Shots do not hurt a closed pillbox");
     g.mobs[i].timer = 115;
     run(&mut g, 0, 1);
-    assert_eq!(g.mobs[i].state, 1, "开了");
+    assert_eq!(g.mobs[i].state, 1, "The pillbox is open");
     assert!(g.mobs[i].weak().is_some());
 }
 
@@ -268,7 +269,7 @@ fn turret_turns_toward_the_hero() {
     run(&mut g, 0, 200);
     let want = angle_to(37 - 158, 100 - 48, 4);
     let a = g.mobs.iter().find(|m| m.kind == Kind::Turret).unwrap().aim;
-    assert!((a - want).rem_euclid(64) <= 4 || (want - a).rem_euclid(64) <= 4, "炮台转过来了：{a} 要 {want}");
+    assert!((a - want).rem_euclid(64) <= 4 || (want - a).rem_euclid(64) <= 4, "The turret turned to the hero: {a}, expected {want}");
 }
 
 #[test]
@@ -280,12 +281,12 @@ fn one_hit_kills_drops_the_gun_and_costs_a_life() {
     let (hx, hy) = g.hero.px();
     g.eshots.push(EShot { x: (hx + 5) * FX, y: (hy + 10) * FX, vx: 0, vy: 0, kind: EKind::Bullet, bounces: 0, gone: false });
     run(&mut g, 0, 1);
-    assert!(g.hero.dead > 0, "挨一下就倒");
-    assert_eq!(g.hero.weapon, Weapon::Normal, "枪丢了");
+    assert!(g.hero.dead > 0, "One hit puts the hero down");
+    assert_eq!(g.hero.weapon, Weapon::Normal, "The hero loses the gun");
     run(&mut g, 0, DEAD_TIME + 2);
     assert_eq!(g.hero.dead, 0);
     assert_eq!(g.lives, lives - 1);
-    assert!(g.hero.safe > 0, "接着来的时候一阵子不怕打");
+    assert!(g.hero.safe > 0, "The hero is safe for a time after the respawn");
 }
 
 #[test]
@@ -299,7 +300,7 @@ fn no_lives_left_asks_to_continue() {
     let c = g.continues;
     run(&mut g, 0, 40);
     run(&mut g, key::A, 1);
-    assert_eq!(g.mode, Mode::Intro, "接着打");
+    assert_eq!(g.mode, Mode::Intro, "Continue the game");
     assert_eq!(g.continues, c - 1);
     assert_eq!(g.lives, LIVES);
     assert_eq!(g.score, 0);
@@ -315,15 +316,15 @@ fn diving_hides_from_bullets() {
     }
     g.hero = Hero::new(32, 90);
     run(&mut g, 0, 30);
-    assert!(g.hero.in_water, "站在水里");
-    assert_eq!(g.hero.px().1 + HH, 112 + 10, "水没到腰");
+    assert!(g.hero.in_water, "The hero stands in the water");
+    assert_eq!(g.hero.px().1 + HH, 112 + 10, "The water is up to the waist");
     run(&mut g, key::DOWN, 2);
     assert!(g.hero.diving);
     let (hx, hy) = g.hero.px();
     g.eshots.push(EShot { x: (hx + 5) * FX, y: (hy + 10) * FX, vx: 0, vy: 0, kind: EKind::Bullet, bounces: 0, gone: false });
     run(&mut g, key::DOWN, 2);
-    assert_eq!(g.hero.dead, 0, "潜着打不着");
-    // 潜着不能开枪。
+    assert_eq!(g.hero.dead, 0, "Bullets do not hit a hero that dives");
+    // The hero cannot shoot during a dive.
     run(&mut g, key::DOWN | key::B, 1);
     assert!(g.shots.is_empty());
 }
@@ -336,9 +337,9 @@ fn the_bridge_blows_up_under_your_feet() {
     g.hero = Hero::new(x, b.row as i32 * T - HH);
     g.cam.0 = (x - 100).max(0);
     run(&mut g, 0, 3);
-    assert!(g.bridges[0].lit, "走上去就开始炸");
+    assert!(g.bridges[0].lit, "The bridge starts to explode when the hero walks on it");
     run(&mut g, 0, 16 * (b.to - b.from + 2) as u32);
-    assert!((b.from..=b.to).all(|c| g.map[b.row][c] == EMPTY), "一节一节都炸了");
+    assert!((b.from..=b.to).all(|c| g.map[b.row][c] == EMPTY), "All sections exploded, one after another");
 }
 
 #[test]
@@ -351,8 +352,8 @@ fn flames_burn_on_and_off() {
         g.flames().iter().any(|f| f.0 == tx * T)
     }).collect();
     let n = on.iter().filter(|b| **b).count();
-    assert_eq!(n, 60, "150 帧里喷 60 帧");
-    // 站在火上就倒。
+    assert_eq!(n, 60, "The fire burns for 60 of 150 frames");
+    // A hero that stands in the fire goes down.
     g.tick = (0..150).find(|&t| (t + tx as u32 * 37).is_multiple_of(150)).unwrap();
     g.hero = Hero::new(tx * T + 3, ty * T - HH);
     g.hero.safe = 0;
@@ -365,11 +366,11 @@ fn lobbed_grenades_burst_on_the_ground() {
     let mut g = flat();
     g.eshots.push(EShot { x: 100 * FX, y: 60 * FX, vx: 0, vy: 0, kind: EKind::Shell, bounces: 0, gone: false });
     run(&mut g, 0, 60);
-    assert!(g.eshots.is_empty(), "落地炸了");
-    assert!(g.booms.iter().any(|b| b.hurts) || g.booms.is_empty(), "炸开的一团伤人");
+    assert!(g.eshots.is_empty(), "The grenade explodes when it lands");
+    assert!(g.booms.iter().any(|b| b.hurts) || g.booms.is_empty(), "The explosion hurts the hero");
 }
 
-/// 每个大怪都打得死：一直打它的弱点。
+/// You can beat each boss: shoot its weak point again and again.
 #[test]
 fn every_boss_can_be_beaten() {
     for (li, l) in LEVELS.iter().enumerate() {
@@ -382,7 +383,7 @@ fn every_boss_can_be_beaten() {
         }
         g.hero.safe = 100_000;
         g.update_cam();
-        assert!(g.boss_on, "{} 画面到头大怪出来", l.name);
+        assert!(g.boss_on, "{}: the boss appears when the screen gets to the end", l.name);
         let boss = g.mobs.iter().position(|m| m.kind.boss()).unwrap();
         let id = g.mobs[boss].id;
         for _ in 0..200 {
@@ -395,10 +396,10 @@ fn every_boss_can_be_beaten() {
             g.hero.safe = 100_000;
             run(&mut g, 0, 1);
         }
-        assert!(g.boss_dead, "{} 的大怪打倒了", l.name);
+        assert!(g.boss_dead, "{}: the boss is down", l.name);
         g.hero.safe = 100_000;
         run(&mut g, 0, 200);
-        assert_eq!(g.mode, Mode::Clear, "{} 过关", l.name);
+        assert_eq!(g.mode, Mode::Clear, "{}: stage clear", l.name);
     }
 }
 
@@ -409,11 +410,11 @@ fn the_camera_only_moves_forward() {
     let c = g.cam.0;
     assert!(c > 0);
     run(&mut g, key::LEFT, 100);
-    assert_eq!(g.cam.0, c, "往回走画面不动");
-    assert!(g.hero.px().0 >= c, "出不了画面左边");
-    // 竖着的关只往上走。
+    assert_eq!(g.cam.0, c, "The screen does not move when the hero walks back");
+    assert!(g.hero.px().0 >= c, "The hero cannot go past the left edge of the screen");
+    // A vertical stage only moves up.
     let g = play(1);
-    assert_eq!(g.cam.1, g.max_cam().1, "从最下面开始");
+    assert_eq!(g.cam.1, g.max_cam().1, "The screen starts at the bottom");
 }
 
 #[test]
@@ -421,9 +422,9 @@ fn clearing_saves_progress_and_score_gives_lives() {
     let mut g = flat();
     let l = g.lives;
     g.add_score(20000);
-    assert_eq!(g.lives, l + 1, "两万分多一条命");
+    assert_eq!(g.lives, l + 1, "One more life at 20,000 points");
     g.add_score(40000);
-    assert_eq!(g.lives, l + 2, "六万分再多一条");
+    assert_eq!(g.lives, l + 2, "One more life at 60,000 points");
     g.mode = Mode::Clear;
     g.timer = 0;
     run(&mut g, 0, 245);

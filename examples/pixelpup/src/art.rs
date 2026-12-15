@@ -1,4 +1,4 @@
-//! 颜色和精灵。小狗是自己画的：奶油色，一只棕耳朵，背上一块棕斑，红项圈。
+//! Colors and sprites. The dog is our own art: cream, with one brown ear, a brown spot on its back, and a red collar.
 
 use vibeplay::full::Sprite;
 
@@ -80,14 +80,14 @@ pub const PALETTE: [(u8, [u8; 3]); 37] = [
     (BOWL_N, [44, 70, 120]),
 ];
 
-/// 夜里屋里暗：小狗的颜色换成暗的。
+/// The room is dark at night: these pairs change the dog to darker colors.
 pub const DIM: [(u8, u8); 4] = [(CREAM, CREAM_N), (BROWN, BROWN_N), (RED, RED_N), (WHITE, CREAM_N)];
 
 fn dog(rows: &[&str]) -> Sprite {
     Sprite::art(rows, &[('k', INK), ('c', CREAM), ('b', BROWN), ('r', RED), ('p', PINK), ('w', WHITE)])
 }
 
-/// 头，朝右，10×6。`eyes` 为 false 是闭着眼。
+/// The head, facing right, 10×6. If `eyes` is false, the eyes are closed.
 pub fn head(eyes: bool) -> Sprite {
     if eyes {
         dog(&[".kkk......", "kbbck.....", "kbccckkk..", "kbcwkcccck", ".kcccccckk", "..kcccpk.."])
@@ -96,7 +96,7 @@ pub fn head(eyes: bool) -> Sprite {
     }
 }
 
-/// 身子，朝右，18×10。两张：尾巴翘着、尾巴放下（摇尾巴就是两张换着画）。
+/// The body, facing right, 18×10. Two pictures: tail up and tail down (the dog wags when they alternate).
 pub fn body(wag: bool) -> Sprite {
     let top: [&str; 5] = if wag {
         ["..k.......krrrrk..", ".kck....kkcccccck.", ".kck...kccccccccck", "..kck.kcbbccccccck", "...kkkcbbbcccccck."]
@@ -108,7 +108,7 @@ pub fn body(wag: bool) -> Sprite {
     dog(&rows)
 }
 
-/// 低头吃饭的身子：项圈让头挡住，背上不露出来。
+/// The body when the dog eats with its head down. The head covers the collar, so the collar does not show on the back.
 pub fn body_eat() -> Sprite {
     dog(&[
         "..k...............",
@@ -124,12 +124,12 @@ pub fn body_eat() -> Sprite {
     ])
 }
 
-/// 月牙，7×7。
+/// A crescent moon, 7×7.
 pub fn moon() -> Sprite {
     Sprite::art(&["..mmm..", ".mm....", "mm.....", "mm.....", "mm.....", ".mm....", "..mmm.."], &[('m', MOON)])
 }
 
-/// 走路的身子：腿换一种摆法。
+/// The walking body: the legs are in the other position.
 pub fn body_step() -> Sprite {
     dog(&[
         "..k.......krrrrk..",
@@ -145,7 +145,7 @@ pub fn body_step() -> Sprite {
     ])
 }
 
-/// 趴着睡的身子，20×6。
+/// The body when the dog lies asleep, 20×6.
 pub fn lying() -> Sprite {
     dog(&[
         "..kk.....kkkkkkkk...",
@@ -157,7 +157,7 @@ pub fn lying() -> Sprite {
     ])
 }
 
-/// 饭碗，14×7。`left` 是剩几成：0 到 3。
+/// The food bowl, 14×7. `left` is how full it is: 0 to 3.
 pub fn bowl(left: u32) -> Sprite {
     let top: [&str; 2] = match left {
         3 => ["....ooooo.....", "..ooooooooo..."],
@@ -171,12 +171,12 @@ pub fn bowl(left: u32) -> Sprite {
     )
 }
 
-/// 一颗心：遛完狗冒出来。
+/// A heart: it appears after a walk or a meal.
 pub fn heart() -> Sprite {
     Sprite::art(&[".pp.pp.", "pppwppp", "ppppppp", ".ppppp.", "..ppp..", "...p..."], &[('p', PINK), ('w', WHITE)])
 }
 
-/// 一棵树，遛狗时往后退。
+/// A tree. It moves back during a walk.
 pub fn tree() -> Sprite {
     Sprite::art(
         &[

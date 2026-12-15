@@ -1,8 +1,8 @@
-//! 按键脚本：一行一条，「帧 键…」或「起-止 键…」，帧从 0 数，两头都算。`#` 后面是注释。
+//! The key script: one entry on each line, "frame keys…" or "start-end keys…". Frames start at 0, and both ends are included. Text after `#` is a comment.
 //!
 //! ```text
-//! 0-29 right     # 前 30 帧按着右
-//! 30 a           # 第 30 帧按 A
+//! 0-29 right     # hold right for the first 30 frames
+//! 30 a           # press A at frame 30
 //! ```
 
 use crate::pick;
@@ -42,7 +42,7 @@ impl Script {
         Ok(Script { spans })
     }
 
-    /// 第 `frame` 帧按着哪些键。
+    /// The keys that are down at frame `frame`.
     pub fn at(&self, frame: u64) -> u32 {
         self.spans.iter().filter(|(a, b, _)| (*a..=*b).contains(&frame)).fold(0, |acc, s| acc | s.2)
     }
@@ -54,7 +54,7 @@ mod tests {
 
     #[test]
     fn spans_and_single_frames_add_up() {
-        let s = Script::parse("# 试一下\n0-2 right\n2 A up # 第三帧\n").unwrap();
+        let s = Script::parse("# a test\n0-2 right\n2 A up # the third frame\n").unwrap();
         assert_eq!(s.at(0), key::RIGHT);
         assert_eq!(s.at(2), key::RIGHT | key::A | key::UP);
         assert_eq!(s.at(3), 0);
