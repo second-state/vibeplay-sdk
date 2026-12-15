@@ -14,9 +14,9 @@ const WORKSPACE: &str = "
 [workspace]
 ";
 const PROFILE: &str = "
-# The wasm build uses release: small and fast.
+# The wasm build uses release. Optimized for speed: a frame costs less CPU, so the handheld uses less battery.
 [profile.release]
-opt-level = \"z\"
+opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
@@ -195,7 +195,7 @@ mod tests {
         assert_eq!(c["package"]["name"].as_str(), Some("my-sky"));
         assert_eq!(c["package"]["version"].as_str(), Some("0.1.0"));
         assert!(c.contains_key("workspace"));
-        assert_eq!(c["profile"]["release"]["opt-level"].as_str(), Some("z"));
+        assert_eq!(c["profile"]["release"]["opt-level"].as_integer(), Some(3));
     }
 
     #[test]
