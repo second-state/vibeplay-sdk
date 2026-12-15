@@ -110,9 +110,12 @@ impl Game {
 }
 
 /// Build a directory to wasm with cargo. Returns the path of the .wasm.
+/// Every game is built for speed (opt-level 3), whatever its own Cargo.toml says: projects made before
+/// SDK 0.4.4 have `opt-level = "z"`, and a frame then costs more than twice the CPU on the handheld.
 pub fn build(dir: &Path) -> Result<PathBuf> {
     let out = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .args(["build", "--release", "--quiet", "--target", "wasm32-unknown-unknown", "--message-format=json-render-diagnostics", "--manifest-path"])
+        .args(["build", "--release", "--quiet", "--target", "wasm32-unknown-unknown", "--message-format=json-render-diagnostics"])
+        .args(["--config", "profile.release.opt-level=3", "--manifest-path"])
         .arg(dir.join("Cargo.toml"))
         .stderr(std::process::Stdio::inherit())
         .output()
