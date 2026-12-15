@@ -16,3 +16,17 @@ This is a public open-source repository. Write it in English.
 ## Before you open a pull request
 
 Run `cargo test --workspace`.
+
+## Release a version
+
+A game that `vibeplay new` makes uses the tag `v<version>` of this repository. So each version on `main` must have a tag, and a tag never moves.
+Release when `main` has a change that users need. If the version does not change, `vibeplay update` does nothing.
+
+1. Make sure that `rev` of `qapp` and `qfull` in `Cargo.toml` is the commit in the `Cargo.lock` of QingOS.
+2. Change `version` in `[workspace.package]` in `Cargo.toml`.
+3. Change the tag in the install command in `README.md`, `README.zh-CN.md` and `skill/SKILL.md`. A test checks this.
+4. Update `Cargo.lock` in a clone where no parent directory has a `.cargo/config.toml` with a `[patch]` for qingos-sdk. A `[patch]` removes the source of qingos-sdk from `Cargo.lock`, and then `--locked` fails for users.
+5. In that clone, run `cargo test --workspace --locked`.
+6. Open the pull request and merge it.
+7. Immediately after the merge, tag the merge commit and push the tag: `git tag -a v<version> -m "v<version>" <commit> && git push origin v<version>`. Until the tag exists, `vibeplay new` and `vibeplay update` fail for this version.
+8. Check the release: run the install command from `README.md`, then `vibeplay new` and `vibeplay pack`.

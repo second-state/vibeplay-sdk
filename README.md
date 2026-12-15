@@ -13,7 +13,7 @@ The command line uses the system language: Chinese on a Chinese system, English 
 After a command, it tells you when a new version is out (it checks at most once a day). Run `vibeplay update` to update, then run `vibeplay skill install` again. Set `VIBEPLAY_NO_UPDATE_CHECK=1` to turn off the check.
 
 ```sh
-cargo install --git https://github.com/second-state/vibeplay-sdk vibeplay-cli
+cargo install --locked --git https://github.com/second-state/vibeplay-sdk --tag v0.4.3 vibeplay-cli
 rustup target add wasm32-unknown-unknown
 vibeplay doctor               # checks what is missing and prints the command to fix it
 vibeplay skill install        # gives Claude Code and Codex the instructions; other agents run `vibeplay skill`
@@ -113,7 +113,7 @@ A Market package has no `.cwasm`: the handheld builds it from the `.wasm`.
 
 Each game is a full-screen app on [QingOS](https://qingos.korekore.ai/). The library for apps (qapp) and the library that runs full-screen apps (qfull) are in [qingos-sdk](https://github.com/second-state/qingos-sdk). This repository uses them as git dependencies.
 
-`Cargo.lock` pins qingos-sdk to one commit. When qingos-sdk changes the wasmtime version, run `cargo update -p qfull -p qapp` here too. The handheld uses a `.cwasm` only if the same wasmtime major version built it. If not, the handheld builds the game again from the `.wasm`.
+`Cargo.toml` pins qingos-sdk to one commit, so a game gets the same code each time it uses the same SDK version. When QingOS moves to a new commit of qingos-sdk, change `rev` here too ([AGENTS.md](AGENTS.md) has the release steps). The handheld uses a `.cwasm` only if the same wasmtime major version built it. If not, the handheld builds the game again from the `.wasm`.
 
 ## License
 

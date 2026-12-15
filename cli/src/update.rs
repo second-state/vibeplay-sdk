@@ -1,11 +1,11 @@
 //! New versions: after a command, print one line about it (checks once a day at most). `vibeplay update` reinstalls for the user.
 //!
-//! `cargo install --git` installs the version on main. So the latest version is the one in Cargo.toml on main.
+//! The latest version is the one in Cargo.toml on main. Its tag is `v<version>`, and the update installs that tag.
 //! The check gets only that file. It sends nothing about this computer or this person. The result is in ~/.config/vibeplay/update.json.
 //! VIBEPLAY_NO_UPDATE_CHECK=1 turns the check off. In CI (when the CI environment variable is set), there is no check.
 
 use crate::pick;
-use anyhow::{bail, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -19,9 +19,9 @@ fn current() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
-/// The command that reinstalls.
-fn install_line() -> String {
-    format!("cargo install --git {REPO} vibeplay-cli --force")
+/// The arguments of cargo that install `version`. `--locked` uses the dependency versions that the release was tested with.
+fn install_args(version: &str) -> Vec<String> {
+    ["install", "--locked", "--git", REPO, "--tag", &format!("v{version}"), "vibeplay-cli", "--force"].map(String::from).to_vec()
 }
 
 /// Read version in `[workspace.package]` from Cargo.toml.
@@ -87,24 +87,23 @@ pub fn hint() {
     }
 }
 
-/// `vibeplay update`: if main has a newer version than this computer, run `cargo install --git … --force` to reinstall.
+/// `vibeplay update`: if main has a newer version than this computer, install the tag of that version with `cargo install`.
 pub fn run() -> Result<()> {
-    match latest(15) {
-        Ok(l) if !newer(&l, current()) => {
-            println!("{}", pick(format!("已经是最新的：{}", current()), format!("Already up to date: {}", current())));
-            return Ok(());
-        }
-        Ok(l) => println!("{}", pick(format!("升级 {} → {l}：{}", current(), install_line()), format!("Updating {} → {l}: {}", current(), install_line()))),
-        // The install can work even when the check fails: it installs the version on main.
-        Err(e) => println!("{}", pick(format!("查不了最新的版本（{e}），照样重装：{}", install_line()), format!("Cannot check the latest version ({e}). Reinstalling anyway: {}", install_line()))),
+    let l = latest(15).map_err(|e| anyhow!("{}", pick(format!("查不了最新的版本：{e:#}"), format!("Cannot check the latest version: {e:#}"))))?;
+    if !newer(&l, current()) {
+        println!("{}", pick(format!("已经是最新的：{}", current()), format!("Already up to date: {}", current())));
+        return Ok(());
     }
+    let args = install_args(&l);
+    let line = format!("cargo {}", args.join(" "));
+    println!("{}", pick(format!("升级 {} → {l}：{line}", current()), format!("Updating {} → {l}: {line}", current())));
     let ok = std::process::Command::new("cargo")
-        .args(["install", "--git", REPO, "vibeplay-cli", "--force"])
+        .args(&args)
         .status()
         .map(|s| s.success())
         .unwrap_or(false);
     if !ok {
-        bail!(pick(format!("没装上。自己在终端里跑：{}", install_line()), format!("The update failed. Run this in your terminal: {}", install_line())));
+        bail!(pick(format!("没装上。自己在终端里跑：{line}"), format!("The update failed. Run this in your terminal: {line}")));
     }
     // Drop the saved result: the next command checks again.
     if let Some(p) = cache() {
@@ -138,5 +137,15 @@ mod tests {
     fn reads_the_workspace_version() {
         assert_eq!(version_in(include_str!("../../Cargo.toml")).as_deref(), Some(current()));
         assert_eq!(version_in("[package]\nversion = \"1.0.0\"\n"), None);
+    }
+
+    /// The install command in the documents must name the tag of this version.
+    #[test]
+    fn documents_install_this_version() {
+        let args = install_args(current());
+        let line = format!("cargo {}", args[..args.len() - 1].join(" ")); // without --force
+        for (name, text) in [("README.md", include_str!("../../README.md")), ("README.zh-CN.md", include_str!("../../README.zh-CN.md")), ("SKILL.md", include_str!("../../skill/SKILL.md"))] {
+            assert!(text.contains(&line), "{name} must have: {line}");
+        }
     }
 }

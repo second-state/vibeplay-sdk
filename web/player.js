@@ -1,5 +1,5 @@
 // The VibePlay web host: runs the .wasm of a game in the browser.
-// A game uses only 13 import functions (see the full-screen app section in docs/ABI.md of qingos-sdk). This file supplies each of them:
+// A game uses only 14 import functions (see the full-screen app section in docs/ABI.md of qingos-sdk). This file supplies each of them:
 // the frame goes to a canvas; the keyboard, a gamepad and the buttons on the screen give the keys; the synthesizer is a line-by-line copy of Synth in qfull; saves go to localStorage.
 // The page gives these in window.VP: { name, title, wasm (base64), assets: { name: base64 } }.
 (() => {
@@ -206,6 +206,7 @@
     now: () => BigInt(Math.floor(Date.now() / 1000)),
     tz_offset: () => -new Date().getTimezoneOffset() * 60,
     lang: () => (lang === "zh" ? 1 : 0),
+    front: () => 1, // the game stops while the page is hidden, so it is always in front when it runs
   };
 
   function fail(e) { dead = true; status.textContent = TEXT[lang].error; console.error(e); if (synth) synth.stop(); }
