@@ -3,7 +3,7 @@ name = "pixelpup"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
-description = "小 app《像素小狗》：电子宠物，随真的时间饿，A 喂饭，B 遛狗"
+description = "The app Pixel Pup: a virtual pet that gets hungry in real time. A feeds it, and B walks it"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

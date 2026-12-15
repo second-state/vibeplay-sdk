@@ -1,4 +1,4 @@
-# 模板游戏：`vibeplay new` 照它起一个新游戏。这里是 vibeplay-sdk 的一员，编得过才发得出去。
+# The template game: `vibeplay new` starts a new game from it. Here it is a member of vibeplay-sdk, so it must build before a release.
 [package]
 name = "blank"
 version.workspace = true

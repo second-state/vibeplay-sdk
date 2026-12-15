@@ -1,4 +1,4 @@
-//! 命令行本身：拿模板游戏（templates/blank）跑一遍 shot、run --headless、pack、web、new。
+//! The command line itself: run shot, run --headless, pack, web and new with the template game (templates/blank).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -14,12 +14,12 @@ fn tmp(name: &str) -> PathBuf {
     p
 }
 
-/// 一次只跑一个：它们都调 cargo 编 wasm。
+/// Run one at a time: they all call cargo to build wasm.
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// 测试照中文的字查：命令行说哪种话定成中文，不看跑测试这台机器的 LANG。
+/// The tests look for English text. Set the command line to English, whatever LANG is on the computer that runs the tests.
 fn vibeplay(args: &[&str], cwd: &Path) -> Result<String, String> {
-    vibeplay_in("zh", args, cwd)
+    vibeplay_in("en", args, cwd)
 }
 
 fn vibeplay_in(lang: &str, args: &[&str], cwd: &Path) -> Result<String, String> {
@@ -40,7 +40,7 @@ fn vibeplay_in(lang: &str, args: &[&str], cwd: &Path) -> Result<String, String> 
 }
 
 fn ok(args: &[&str], cwd: &Path) -> String {
-    vibeplay(args, cwd).unwrap_or_else(|e| panic!("vibeplay {args:?} 失败：{e}"))
+    vibeplay(args, cwd).unwrap_or_else(|e| panic!("vibeplay {args:?} failed: {e}"))
 }
 
 #[test]
@@ -57,19 +57,19 @@ fn shot_saves_each_frame_and_crops() {
     ok(&["shot", blank().to_str().unwrap(), "--frames", "5", "--crop", "72,30,96,80", "--scale", "1", "--out", "c.png"], &d);
     let r = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(d.join("c.png")).unwrap())).read_info().unwrap();
     assert_eq!((r.info().width, r.info().height), (96, 80));
-    assert!(vibeplay(&["shot", blank().to_str().unwrap(), "--frames", "5", "--crop", "200,0,96,80"], &d).unwrap_err().contains("出了画面"));
+    assert!(vibeplay(&["shot", blank().to_str().unwrap(), "--frames", "5", "--crop", "200,0,96,80"], &d).unwrap_err().contains("outside the screen"));
 }
 
 #[test]
 fn headless_prints_the_tones_of_a_star() {
     let d = tmp("headless");
     let script = d.join("s.txt");
-    // 开局主角在 (112, 72)，星星在 (60, 40)：往左上走，第 18 帧左右碰上。
+    // At the start, the player is at (112, 72) and the star is at (60, 40). Go up and left: they meet near frame 18.
     std::fs::write(&script, "0 start\n1-40 left up\n").unwrap();
     let out = ok(&["run", blank().to_str().unwrap(), "--headless", "--frames", "60", "--input", script.to_str().unwrap()], &d);
-    assert!(out.contains("声道=1 频率=1320"), "捡到星星响一声：{out}");
-    assert!(out.contains("声道=2"), "低音在响：{out}");
-    assert!(out.ends_with("跑完 60 帧\n"));
+    assert!(out.contains("channel=1 hz=1320"), "catching a star makes a sound: {out}");
+    assert!(out.contains("channel=2"), "the bass plays: {out}");
+    assert!(out.ends_with("Ran 60 frames\n"));
 }
 
 #[test]
@@ -81,7 +81,7 @@ fn pack_holds_the_wasm_the_native_code_and_the_cover() {
     let mut a = tar::Archive::new(flate2::read::GzDecoder::new(f));
     let names: Vec<String> = a.entries().unwrap().map(|e| e.unwrap().path().unwrap().to_string_lossy().into_owned()).collect();
     assert_eq!(names, ["app.toml", "bin/blank.wasm", "bin/blank.cwasm", "assets/cover.png"]);
-    // 包每次打出来一样。
+    // Each pack gives the same bytes.
     ok(&["pack", blank().to_str().unwrap(), "--out", "p"], &d);
     assert_eq!(std::fs::read(d.join("o/blank.vp")).unwrap(), std::fs::read(d.join("p/blank.vp")).unwrap());
 }
@@ -91,38 +91,38 @@ fn web_is_one_file_with_the_game_inside() {
     let d = tmp("web");
     ok(&["web", blank().to_str().unwrap()], &d);
     let html = std::fs::read_to_string(d.join("dist/blank.html")).unwrap();
-    assert!(html.contains("<title>Star Catch</title>"), "默认英文的名字");
-    assert!(html.contains("\"zh\":\"捡星星\""), "中文的名字也带着");
-    assert!(html.contains("vgLang") && html.contains("lang: () =>"), "能换语言，游戏问得到");
-    assert!(html.contains("\"wasm\":\"AGFzbQ"), "wasm 用 base64 塞在里面");
+    assert!(html.contains("<title>Star Catch</title>"), "the English name is the default");
+    assert!(html.contains("\"zh\":\"捡星星\""), "the Chinese name is there too");
+    assert!(html.contains("vgLang") && html.contains("lang: () =>"), "the language can change, and the game can read it");
+    assert!(html.contains("\"wasm\":\"AGFzbQ"), "the wasm is inside as base64");
     assert!(html.contains("cover.png"));
-    assert!(!html.contains("{{"), "模板的空都填上了");
-    assert!(html.contains("classList.add(\"embed\")") && html.contains("vgKey"), "能嵌进别的网页，外面能按键");
+    assert!(!html.contains("{{"), "all placeholders in the template are filled");
+    assert!(html.contains("classList.add(\"embed\")") && html.contains("vgKey"), "another page can embed it and send keys");
 }
 
 #[test]
 fn new_writes_a_game_that_names_itself_after_the_folder() {
     let d = tmp("new");
     let sdk = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    ok(&["new", "star-catch", "--title", "抓星星", "--sdk", sdk.to_str().unwrap()], &d);
+    ok(&["new", "star-catch", "--title", "Star Grab", "--sdk", sdk.to_str().unwrap()], &d);
     let g = d.join("star-catch");
     let m = std::fs::read_to_string(g.join("app.toml")).unwrap();
-    assert!(m.contains("name      = \"star-catch\"") && m.contains("\"抓星星\"") && m.contains("bin/star-catch.cwasm"), "{m}");
+    assert!(m.contains("name      = \"star-catch\"") && m.contains("\"Star Grab\"") && m.contains("bin/star-catch.cwasm"), "{m}");
     let c = std::fs::read_to_string(g.join("Cargo.toml")).unwrap();
     assert!(c.contains("name = \"star-catch\"") && c.contains("vibeplay = { path = ") && c.contains("[workspace]"), "{c}");
     assert!(g.join("src/lib.rs").is_file() && g.join("assets/cover.png").is_file());
-    assert!(vibeplay(&["new", "star-catch"], &d).unwrap_err().contains("已经有东西"));
-    assert!(vibeplay(&["new", "Star"], &d).unwrap_err().contains("小写"));
+    assert!(vibeplay(&["new", "star-catch"], &d).unwrap_err().contains("is not empty"));
+    assert!(vibeplay(&["new", "Star"], &d).unwrap_err().contains("lowercase"));
 }
 
 #[test]
 fn typos_are_errors_not_ignored() {
     let d = tmp("typo");
     assert!(vibeplay(&["shot", ".", "--frame", "5"], &d).unwrap_err().contains("--frame"));
-    assert!(vibeplay(&["fly"], &d).unwrap_err().contains("不认识的命令"));
+    assert!(vibeplay(&["fly"], &d).unwrap_err().contains("Unknown command"));
 }
 
-/// 系统不是中文时命令行说英文（11-21 同事的英文系统上全是中文）。
+/// When the system language is not Chinese, the command line speaks English. When it is Chinese, it speaks Chinese.
 #[test]
 fn english_when_the_system_is_not_chinese() {
     let d = tmp("english");
@@ -130,36 +130,36 @@ fn english_when_the_system_is_not_chinese() {
     assert!(vibeplay_in("en_US.UTF-8", &["new", "Star"], &d).unwrap_err().contains("lowercase"));
     let help = vibeplay_in("en", &["help"], &d).unwrap();
     assert!(help.starts_with("vibeplay: make games"), "{help}");
-    assert!(!help.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)), "英文的帮助里没有汉字：{help}");
+    assert!(!help.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)), "the English help has no Chinese characters: {help}");
     assert!(vibeplay_in("zh_CN.UTF-8", &["help"], &d).unwrap().starts_with("vibeplay：做掌机游戏"));
 }
 
-/// 发到集市前在这台电脑上先查：没登录不发；清单缺 description 不连网就报。
+/// Before it publishes, the command checks on this computer first. No login: it does not publish. No description in the manifest: it reports that before it uses the network.
 #[test]
 fn publish_checks_before_it_uploads() {
     let d = tmp("publish");
     let run = |args: &[&str], config: &Path| {
         let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-        Command::new(env!("CARGO_BIN_EXE_vibeplay")).args(args).current_dir(&d).env("XDG_CONFIG_HOME", config).env("VIBEPLAY_NO_UPDATE_CHECK", "1").env("VIBEPLAY_LANG", "zh").env_remove("VIBEPLAY_MARKET").output().unwrap()
+        Command::new(env!("CARGO_BIN_EXE_vibeplay")).args(args).current_dir(&d).env("XDG_CONFIG_HOME", config).env("VIBEPLAY_NO_UPDATE_CHECK", "1").env("VIBEPLAY_LANG", "en").env_remove("VIBEPLAY_MARKET").output().unwrap()
     };
     let none = d.join("no-config");
     let out = run(&["publish", blank().to_str().unwrap()], &none);
-    assert!(String::from_utf8_lossy(&out.stderr).contains("还没登录"), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("You are not logged in"), "{}", String::from_utf8_lossy(&out.stderr));
 
     let cfg = d.join("config");
     std::fs::create_dir_all(cfg.join("vibeplay")).unwrap();
-    // 集市的地址连不上：要是查完清单才连网，这里就报连不上，不报清单。
+    // Nothing answers at this Market address. If the network came before the manifest check, the error would be about the connection, not the manifest.
     let market = "http://127.0.0.1:9";
     std::fs::write(cfg.join("vibeplay/market.json"), format!(r#"{{"market":"{market}","token":"vp_x","login":"t","agreed":true}}"#)).unwrap();
     let out = run(&["new", "mygame", "--sdk", Path::new(env!("CARGO_MANIFEST_DIR")).join("..").to_str().unwrap()], &cfg);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let out = run(&["publish", "mygame", "--market", market], &cfg);
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("要有 description"), "{err}");
-    assert!(!err.contains("连不上"), "{err}");
+    assert!(err.contains("Add a description"), "{err}");
+    assert!(!err.contains("Cannot connect"), "{err}");
 }
 
-/// 有新版：命令跑完在 stderr 上提示一句（出错时在错误后面）。一天内用存着的结果，不连网。
+/// When there is a new version, print one line on stderr after the command (after the error, if there is one). For one day, use the saved result without the network.
 #[test]
 fn tells_about_a_new_version() {
     let d = tmp("update");
@@ -178,7 +178,7 @@ fn tells_about_a_new_version() {
     let err = run("99.0.0", false);
     assert!(err.contains("Unknown command frob"), "{err}");
     assert!(err.contains("vibeplay 99.0.0 is out") && err.contains("vibeplay update"), "{err}");
-    assert!(err.find("Unknown").unwrap() < err.find("99.0.0").unwrap(), "错误在前，提示在后：{err}");
-    assert!(!run(env!("CARGO_PKG_VERSION"), false).contains("is out"), "一样的版本不提示");
-    assert!(!run("99.0.0", true).contains("is out"), "VIBEPLAY_NO_UPDATE_CHECK 关掉");
+    assert!(err.find("Unknown").unwrap() < err.find("99.0.0").unwrap(), "the error comes first, then the hint: {err}");
+    assert!(!run(env!("CARGO_PKG_VERSION"), false).contains("is out"), "no hint for the same version");
+    assert!(!run("99.0.0", true).contains("is out"), "VIBEPLAY_NO_UPDATE_CHECK turns it off");
 }

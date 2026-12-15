@@ -3,7 +3,7 @@ name = "mathstar"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
-description = "小 app《口算星星》：给孩子的口算，十道题，答对一道得一颗星"
+description = "The app Math Star: mental math for kids, ten questions, and one star for each right answer"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

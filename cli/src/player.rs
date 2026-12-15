@@ -1,5 +1,5 @@
-//! 跑一个游戏：一帧交按键、调一次 `qing_tick`、取画面和音调。窗口和不开窗口都用它。
-//! 装载器和画面、声音的代码是 qfull 的，掌机上用的是同一份。
+//! Run a game: for each frame, give the keys, call `qing_tick` once, take the frame and the tones. Used with and without a window.
+//! The loader and the screen and sound code come from qfull. The handheld uses the same code.
 
 use crate::pick;
 use crate::script::Script;
@@ -8,26 +8,26 @@ use qfull::full::{Frame, Full, Tone};
 use std::path::Path;
 use std::sync::Arc;
 
-/// 整屏页每秒几帧。
+/// Frames per second of a full-screen app.
 pub const FPS: u32 = 60;
 
 pub struct Player {
     inner: qfull::Player,
-    /// 跑过几帧。
+    /// The number of frames that ran.
     pub frame_no: u64,
-    /// 最新的画面：这一帧没交就还是上一帧的。清单写了 frame = "640x480" 的是 640×480 的真彩画面。
+    /// The latest frame. If the game gave no new frame, it is still the previous one. With frame = "640x480" in the manifest, it is a 640×480 true-color frame.
     pub last: Frame,
 }
 
 impl Player {
-    /// `data` 是游戏存档的目录（`data_write`）；None 时存不了。
+    /// `data` is the save directory of the game (`data_write`). With None, the game cannot save.
     pub fn load(module: &Path, data: Option<std::path::PathBuf>, memory_mb: u64) -> Result<Player> {
         let inner = qfull::Player::load(module, data, memory_mb)?;
         let last = inner.full().blank();
         Ok(Player { inner, frame_no: 0, last })
     }
 
-    /// 把钟定在 `start`（Unix 秒），时区偏移 `tz` 秒；以后每 60 帧走一秒。
+    /// Set the clock to `start` (Unix seconds) with a time zone offset of `tz` seconds. After that, it moves one second every 60 frames.
     pub fn set_clock(&mut self, start: i64, tz: i32) {
         self.inner.set_clock(start, tz);
     }
@@ -36,7 +36,7 @@ impl Player {
         self.inner.full()
     }
 
-    /// 走一帧：交这一帧的按键，调 `qing_tick`，取画面。返回这一帧发的音调。游戏出错（panic、死循环）回错。
+    /// Run one frame: give the keys of this frame, call `qing_tick`, take the frame. Returns the tones of this frame. Returns an error if the game fails (a panic or an endless loop).
     pub fn step(&mut self, buttons: u32) -> Result<Vec<Tone>> {
         self.inner.tick(buttons).with_context(|| pick(format!("第 {} 帧", self.frame_no), format!("Frame {}", self.frame_no)))?;
         let full = self.inner.full();
@@ -47,7 +47,7 @@ impl Player {
         Ok(full.take_tones())
     }
 
-    /// 不开窗口跑 `frames` 帧，按脚本按键。合成器照样往前走（一帧的样本混出来丢掉），音调有长短才对。
+    /// Run `frames` frames with no window, with keys from the script. The synthesizer also moves forward (it mixes the samples of each frame and drops them), so the tones have the correct length.
     pub fn run(&mut self, frames: u64, script: &Script, mut on_tone: impl FnMut(u64, &Tone)) -> Result<()> {
         let full = self.inner.full().clone();
         let mut buf = vec![0.0f32; (full.synth(|s| s.rate()) / FPS) as usize];
@@ -61,7 +61,7 @@ impl Player {
         Ok(())
     }
 
-    /// 最新的一帧存成 PNG，放大 `scale` 倍（最近邻）。`crop` 是只要的一块：x、y、宽、高，原大小的像素。
+    /// Save the latest frame as a PNG, `scale` times larger (nearest neighbor). `crop` keeps only one area: x, y, width, height, in pixels of the original size.
     pub fn shot(&self, out: &Path, scale: usize, crop: Option<(usize, usize, usize, usize)>) -> Result<()> {
         let k = scale.max(1);
         let (w, h) = self.last.size();

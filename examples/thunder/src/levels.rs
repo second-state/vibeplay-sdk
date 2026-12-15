@@ -1,34 +1,39 @@
-//! 四关的地图，自己画的。一关分几段，每段 10 行一样宽。
-//! 横着的关把几段左右接起来；竖着的关（瀑布）把几段上下接起来，从最下面往上爬。
+//! The maps of the four stages. We drew them. Each stage has parts, and each part has 10 rows of equal width.
+//! A horizontal stage joins its parts from left to right. A vertical stage (Waterfall) joins its parts
+//! from top to bottom, and you climb from the bottom.
 //!
-//! 一个字符一格（16 像素）：
-//! `.` 空　`#` 石头、土、铁墙（实心，上面空着就画成能站的顶）　`-` 台子（从下面跳得上来，按下加 A 跳下去）
-//! `b` 桥（走上去一节一节炸掉）　`~` 水（站在里面只露上半身，按下潜下去）　`f` 喷火口（一阵一阵往上喷火）
-//! `@` 起点　`t` 炮台（嵌在墙里，跟着人转）　`P` 地堡（一开一关，打坏了掉勋章）　`C` 补给舱（画面到了从左边飞过来）
-//! `g` 端枪的兵　`h` 躲在沙袋后面的兵　`n` 扔手雷的兵　`k` 滚石头的地方　`T` 坦克　`X` 大怪
-//! 兵、坦克写在它站的那格上面一格。
+//! One character is one tile (16 pixels):
+//! `.` empty; `#` rock, soil, or iron wall (solid; if the tile above is empty, it gets a top that you can stand on);
+//! `-` ledge (you can jump up through it from below; DOWN + A drops through it);
+//! `b` bridge (its sections explode one after another when you walk on it);
+//! `~` water (only your upper body shows when you stand in it; DOWN dives); `f` flame nozzle (shoots fire up at intervals);
+//! `@` start; `t` turret (in the wall, turns to follow you); `P` pillbox (opens and closes, drops a medal when destroyed);
+//! `C` supply pod (flies in from the left when the screen gets there);
+//! `g` soldier with a gun; `h` soldier that hides behind sandbags; `n` soldier that throws grenades;
+//! `k` place where boulders start to roll; `T` tank; `X` boss
+//! Put a soldier or a tank one tile above the tile that it stands on.
 //!
-//! 主角跳得到 2 格高、2 格远。
+//! The hero can jump 2 tiles high and 2 tiles far.
 
 use crate::art::Theme;
 use vibeplay::full::lang;
 
 pub struct Level {
     pub name: &'static str,
-    /// 英文的关名。
+    /// The English name of the stage.
     pub name_en: &'static str,
     pub theme: Theme,
-    /// 竖着往上爬的关。
+    /// True for a stage that you climb from bottom to top.
     pub vertical: bool,
     pub parts: &'static [[&'static str; 10]],
-    /// 兵从画面边上一个一个跑出来的地段（第几列到第几列）。竖着的关不用。
+    /// The column ranges (from, to) where soldiers run in one by one from the screen edge. Vertical stages do not use this.
     pub runners: &'static [(i32, i32)],
-    /// 地堡和补给舱按出场的先后掉的勋章。
+    /// The medals that the pillboxes and the supply pods drop, in the order that these appear.
     pub drops: &'static str,
 }
 
 impl Level {
-    /// 按系统语言出的关名。
+    /// The stage name in the system language.
     pub fn label(&self) -> &'static str {
         lang().pick(self.name_en, self.name)
     }
@@ -41,7 +46,7 @@ pub const LEVELS: [Level; 4] = [
     Level { name: "要塞", name_en: "Fortress", theme: Theme::Fort, vertical: false, parts: &L4, runners: &[(6, 36), (56, 90), (104, 146)], drops: "SFLMBSR" },
 ];
 
-/// 一关接成一张地图：每行一样宽。
+/// Join the parts of a stage into one map: all rows have the same width.
 pub fn rows(l: &Level) -> Vec<String> {
     if l.vertical {
         return l.parts.iter().flat_map(|p| p.iter().map(|r| r.to_string())).collect();
@@ -55,7 +60,8 @@ pub fn rows(l: &Level) -> Vec<String> {
     out
 }
 
-// 第一关 丛林：傍晚的林子，下面是河。桥会炸，河里能潜水。最后打一道铁门。
+// Stage 1, Jungle: a forest at dusk, with a river below. The bridges explode, and you can dive in the river.
+// The boss is an iron gate.
 const L1: [[&str; 10]; 9] = [
     [
         "....................",
@@ -153,7 +159,7 @@ const L1: [[&str; 10]; 9] = [
         "##########~~~#######",
         "##########~~~#######",
     ],
-    // 铁门前面的空地：画面停在这里，铁门在右边。
+    // The open ground in front of the iron gate: the screen stops here, and the gate is on the right.
     [
         "...............",
         "...............",
@@ -168,7 +174,8 @@ const L1: [[&str; 10]; 9] = [
     ],
 ];
 
-// 第二关 瀑布：从下往上爬，石头从上面滚下来。崖顶上是一台两只胳膊的炮。
+// Stage 2, Waterfall: you climb from the bottom, and boulders roll down from the top.
+// The boss on the cliff top is a cannon with two arms.
 const L2: [[&str; 10]; 6] = [
     [
         "##.....X.....##",
@@ -244,7 +251,8 @@ const L2: [[&str; 10]; 6] = [
     ],
 ];
 
-// 第三关 雪原：夜里，地上是雪，坑掉下去就没了。坦克开过来，兵扔手雷。最后打一辆装甲车。
+// Stage 3, Snowfield: night, snow on the ground, and pits that kill you. Tanks come at you, and soldiers throw grenades.
+// The boss is an armored car.
 const L3: [[&str; 10]; 9] = [
     [
         "....................",
@@ -342,7 +350,7 @@ const L3: [[&str; 10]; 9] = [
         "####################",
         "####################",
     ],
-    // 装甲车的场地。
+    // The arena of the armored car.
     [
         "...............",
         "...............",
@@ -357,7 +365,8 @@ const L3: [[&str; 10]; 9] = [
     ],
 ];
 
-// 第四关 要塞：铁墙铁地，喷火口一阵一阵喷，炮台多。最后打巨型机器人。
+// Stage 4, Fortress: iron walls and floors, nozzles that shoot fire at intervals, and many turrets.
+// The boss is a giant robot.
 const L4: [[&str; 10]; 9] = [
     [
         "####################",
@@ -455,7 +464,7 @@ const L4: [[&str; 10]; 9] = [
         "####################",
         "####################",
     ],
-    // 机器人的大厅。
+    // The hall of the robot.
     [
         "###############",
         "###############",

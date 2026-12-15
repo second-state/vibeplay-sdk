@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 license.workspace = true
-description = "VibePlay 写游戏的库：画面、按键、音调、精灵、地图块、点阵字、音乐、存档"
+description = "The VibePlay library to write games: screen, keys, tones, sprites, tile maps, a bitmap font, music, saves"
 
 [dependencies]
 qapp.workspace = true

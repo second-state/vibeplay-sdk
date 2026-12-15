@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>{{title}}</title>
 <script>
-  // 嵌进别的网页时（地址带 ?embed）：只要画面，铺满。
+  // When another page embeds this one (the address has ?embed): show only the game screen, and fill the frame.
   if (/[?&#]embed\b/.test(location.search + location.hash)) document.documentElement.classList.add("embed");
 </script>
 <style>

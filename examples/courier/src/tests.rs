@@ -1,7 +1,7 @@
 use super::*;
 use std::collections::{HashSet, VecDeque};
 
-/// 开第 `i` 关，直接到玩的那一步。
+/// Starts level `i` and goes directly to the play mode.
 fn play(i: usize) -> Game {
     let mut g = Game { level: i, ..Default::default() };
     g.new_game();
@@ -9,7 +9,7 @@ fn play(i: usize) -> Game {
     g
 }
 
-/// 按着 `bits` 走 `n` 帧。
+/// Holds `bits` and runs `n` frames.
 fn run(g: &mut Game, bits: u32, n: u32) {
     for _ in 0..n {
         g.keys.set(bits);
@@ -17,7 +17,7 @@ fn run(g: &mut Game, bits: u32, n: u32) {
     }
 }
 
-/// 一块平地上的空关：主角站在 (32, 112)，地面在第 8 行。
+/// An empty level on flat ground: the hero stands at (32, 113), and the ground starts at row 8.
 fn flat() -> Game {
     let mut g = play(0);
     g.map = vec![vec![EMPTY; 60]; ROWS];
@@ -41,17 +41,18 @@ fn every_level_is_well_formed() {
     for l in &LEVELS {
         for (k, part) in l.parts.iter().enumerate() {
             let w = part[0].len();
-            assert!(part.iter().all(|r| r.len() == w), "{} 第 {} 段不一样宽：{:?}", l.name, k + 1, part.iter().map(|r| r.len()).collect::<Vec<_>>());
+            assert!(part.iter().all(|r| r.len() == w), "{}: the rows of part {} have different widths: {:?}", l.name, k + 1, part.iter().map(|r| r.len()).collect::<Vec<_>>());
         }
         let rows = levels::rows(l);
         let all: String = rows.concat();
-        assert_eq!(all.matches('@').count(), 1, "{} 要一个起点", l.name);
-        assert_eq!(all.matches('D').count(), 1, "{} 要一个门", l.name);
+        assert_eq!(all.matches('@').count(), 1, "{} must have one start", l.name);
+        assert_eq!(all.matches('D').count(), 1, "{} must have one door", l.name);
     }
 }
 
-/// 从起点到门走得到：站得住的格之间，往上 4 格内、横着 4 格内跳得过去（跑起来上 3 格能跳 5 格），往下随便掉。
-/// 踏板走过的格都算站得住。
+/// There is a path from the start to the door. From a tile where the hero can stand, he can jump up 4 tiles and across
+/// 4 tiles (from a run: up 3 and across 5). He can fall any distance.
+/// All tiles that a lift passes also count as tiles where he can stand.
 #[test]
 fn every_level_can_be_finished() {
     for (li, l) in LEVELS.iter().enumerate() {
@@ -100,7 +101,7 @@ fn every_level_can_be_finished() {
             }
         }
         let far = seen.iter().map(|p| p.0).max().unwrap();
-        assert!(seen.contains(&goal), "{} 从起点走不到门：最远到第 {} 列", l.name, far);
+        assert!(seen.contains(&goal), "{}: no path from the start to the door; the farthest column is {}", l.name, far);
     }
 }
 
@@ -128,10 +129,10 @@ fn holding_a_jumps_higher_and_running_jumps_farther() {
     let (tap, _) = peak(1, false);
     let (hold, _) = peak(60, false);
     let (run_h, run_dx) = peak(60, true);
-    assert!(tap <= 20, "点一下跳得低：{tap}");
-    assert!((56..=72).contains(&hold), "按住跳四格左右：{hold}");
-    assert!(run_h > hold, "跑起来跳得更高：{run_h} > {hold}");
-    assert!(run_dx > 90, "跑起来跳得远：{run_dx}");
+    assert!(tap <= 20, "a short press makes a low jump: {tap}");
+    assert!((56..=72).contains(&hold), "a long press jumps about four tiles: {hold}");
+    assert!(run_h > hold, "a jump from a run is higher: {run_h} > {hold}");
+    assert!(run_dx > 90, "a jump from a run goes far: {run_dx}");
 }
 
 #[test]
@@ -141,7 +142,7 @@ fn turning_around_skids() {
     assert!(g.hero.vx >= RUN_MAX - ACC_RUN);
     g.keys.set(key::LEFT);
     g.step();
-    assert!(g.hero.skid, "跑着回头先刹车");
+    assert!(g.hero.skid, "a turn during a run starts with a skid");
     assert!(g.hero.vx > 0);
 }
 
@@ -153,17 +154,17 @@ fn stomping_a_walker_flattens_it_and_combos_score_more() {
         m.vx = 0;
         g.mobs.push(m);
     }
-    // 从第一个头上落下来。
+    // Fall onto the first head.
     g.hero.x = 64 * FX;
     g.hero.y = 90 * FX;
     g.hero.vy = 512;
     g.hero.ground = false;
     g.hero.coyote = 0;
     run(&mut g, key::A, 6);
-    assert!(g.mobs.iter().any(|m| m.flat > 0), "踩扁了");
-    assert!(g.hero.vy < 0, "弹起来");
+    assert!(g.mobs.iter().any(|m| m.flat > 0), "the walker is flat");
+    assert!(g.hero.vy < 0, "the hero bounces up");
     assert_eq!(g.score, 100);
-    // 弹起来落到第二个头上：200 分。
+    // Bounce and land on the second head: 200 points.
     g.hero.x = 84 * FX;
     for _ in 0..80 {
         g.keys.set(0);
@@ -172,7 +173,7 @@ fn stomping_a_walker_flattens_it_and_combos_score_more() {
             break;
         }
     }
-    assert_eq!(g.score, 300, "连踩第二个 200 分");
+    assert_eq!(g.score, 300, "the second stomp in a chain gives 200 points");
 }
 
 #[test]
@@ -180,18 +181,18 @@ fn bumping_crates() {
     let mut g = flat();
     g.map[5][3] = MAIL;
     g.map[5][4] = CRATE;
-    // 小个子顶包裹箱：一张邮票，箱子空了。
+    // The small hero bumps a mail box: one stamp, and the box is empty.
     g.hero.x = 50 * FX;
     run(&mut g, key::A, 30);
     assert_eq!(g.stamps, 1);
     assert_eq!(g.map[5][3], USED);
-    // 小个子顶木箱：顶不碎。
+    // The small hero bumps a crate: it does not break.
     let mut g = flat();
     g.map[5][4] = CRATE;
     g.hero.x = 66 * FX;
     run(&mut g, key::A, 30);
     assert_eq!(g.map[5][4], CRATE);
-    // 大个子顶得碎。
+    // The big hero breaks it.
     let mut g = flat();
     g.map[5][4] = CRATE;
     g.hero.big = true;
@@ -208,8 +209,8 @@ fn parcel_grows_and_a_hit_shrinks() {
     g.map[5][3] = MAIL_POWER;
     g.hero.x = 50 * FX;
     run(&mut g, key::A, 20);
-    assert!(g.mobs.iter().any(|m| m.kind == Kind::Parcel), "顶出加急包裹");
-    // 包裹往右滑，主角追上去拿。
+    assert!(g.mobs.iter().any(|m| m.kind == Kind::Parcel), "the express parcel comes out");
+    // The parcel slides right. The hero runs after it and takes it.
     for _ in 0..200 {
         g.keys.set(key::RIGHT);
         g.step();
@@ -217,15 +218,15 @@ fn parcel_grows_and_a_hit_shrinks() {
             break;
         }
     }
-    assert!(g.hero.big, "拿到变大");
+    assert!(g.hero.big, "the parcel makes the hero big");
     run(&mut g, 0, 50);
-    // 大了再顶：出纸飞机。
+    // Bump again when big: a paper plane comes out.
     g.map[5][10] = MAIL_POWER;
     g.hero.x = 162 * FX;
     g.hero.vx = 0;
     run(&mut g, key::A, 20);
-    assert!(g.mobs.iter().any(|m| m.kind == Kind::PlaneItem), "大个子顶出纸飞机");
-    // 挨一下变小，闪着时再挨不算，闪完再挨就倒下。
+    assert!(g.mobs.iter().any(|m| m.kind == Kind::PlaneItem), "the big hero gets a paper plane from the box");
+    // One hit makes him small. A hit while he flashes does not count. A hit after that kills him.
     g.hurt_hero();
     assert!(!g.hero.big);
     run(&mut g, 0, 41);
@@ -248,7 +249,7 @@ fn plane_power_throws_planes_that_knock_enemies() {
     run(&mut g, key::B, 1);
     assert_eq!(g.mobs.iter().filter(|m| m.kind == Kind::Shot).count(), 1);
     run(&mut g, 0, 40);
-    assert!(g.mobs.iter().all(|m| m.kind != Kind::Spiky || m.dying > 0), "纸飞机打倒刺海胆");
+    assert!(g.mobs.iter().all(|m| m.kind != Kind::Spiky || m.dying > 0), "the paper plane knocks out the spiky");
     assert_eq!(g.score, 200);
 }
 
@@ -267,17 +268,17 @@ fn can_bug_retreats_and_a_kicked_can_knocks_others() {
     g.hero.ground = false;
     g.hero.coyote = 0;
     run(&mut g, 0, 6);
-    assert_eq!(g.mobs[0].kind, Kind::Can, "踩一下缩进罐头");
+    assert_eq!(g.mobs[0].kind, Kind::Can, "one stomp sends the bug into its can");
     assert_eq!(g.mobs[0].vx, 0);
-    // 落地以后从左边碰它：往右踢出去。
+    // After he lands, touch the can from the left: it rolls right.
     run(&mut g, 0, 40);
     g.hero.x = 48 * FX;
     g.hero.y = 113 * FX;
     run(&mut g, key::RIGHT, 6);
     let can = g.mobs.iter().find(|m| m.kind == Kind::Can).unwrap();
-    assert!(can.vx > 0, "踢出去往右滚");
+    assert!(can.vx > 0, "the kicked can rolls right");
     run(&mut g, 0, 80);
-    assert!(g.mobs.iter().all(|m| m.kind != Kind::Walker || m.dying > 0), "滚着的罐头撞倒发条兵");
+    assert!(g.mobs.iter().all(|m| m.kind != Kind::Walker || m.dying > 0), "the can that rolls knocks out the walker");
 }
 
 #[test]
@@ -296,7 +297,7 @@ fn gold_stamp_makes_enemies_fall_on_touch() {
 fn hidden_crate_shows_up_only_from_below() {
     let mut g = flat();
     g.map[5][3] = HIDDEN;
-    // 从旁边走过去没事，跳起来在下面顶出来。
+    // From the side nothing happens. A jump from below makes the crate appear.
     g.hero.x = 50 * FX;
     run(&mut g, key::A, 20);
     assert_eq!(g.map[5][3], USED);
@@ -316,7 +317,7 @@ fn time_out_and_falling_kill() {
     g.map[9][4] = EMPTY;
     g.hero.x = 52 * FX;
     run(&mut g, 0, 60);
-    assert!(g.hero.dead.is_some(), "掉进坑里");
+    assert!(g.hero.dead.is_some(), "the hero falls into the pit");
 }
 
 #[test]
@@ -352,14 +353,14 @@ fn walking_into_the_door_clears_the_level() {
 #[test]
 fn the_boss_takes_three_stomps_and_unlocks_the_door() {
     let mut g = play(5);
-    // 直接到最后的台子。
+    // Go directly to the last platform.
     let door = g.door;
     g.hero.x = (door.0 - 160) * FX;
     g.hero.y = 113 * FX;
     g.cam = (door.0 - 240).max(0);
     run(&mut g, 0, 2);
     g.spawn_mobs();
-    let b = g.mobs.iter().position(|m| m.kind == Kind::Boss).expect("大盗出场");
+    let b = g.mobs.iter().position(|m| m.kind == Kind::Boss).expect("the mail thief comes in");
     for _ in 0..3 {
         let b = g.mobs.iter().position(|m| m.kind == Kind::Boss).unwrap();
         g.mobs[b].hurt = 0;
@@ -379,10 +380,10 @@ fn soot_hides_while_the_hero_stands_next_to_the_chimney() {
     g.mobs.push(s);
     g.hero.x = 96 * FX;
     run(&mut g, 0, 60);
-    assert!(g.soot_hidden(0), "主角在旁边，不出来");
+    assert!(g.soot_hidden(0), "the hero is near, so the soot stays in");
     g.hero.x = 20 * FX;
     run(&mut g, 0, 60);
-    assert!(!g.soot_hidden(0), "走开了才出来");
+    assert!(!g.soot_hidden(0), "the soot comes out only after the hero goes away");
 }
 
 #[test]
@@ -395,7 +396,7 @@ fn lifts_carry_the_hero() {
     assert_eq!(g.hero.on_lift, Some(0));
     let x0 = g.hero.px().0;
     run(&mut g, 0, 30);
-    assert!(g.hero.px().0 > x0 + 20, "跟着踏板走");
+    assert!(g.hero.px().0 > x0 + 20, "the hero moves with the lift");
 }
 
 #[test]

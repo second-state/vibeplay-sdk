@@ -1,34 +1,34 @@
-//! 作者自愿公开的源码（QingOS 的 ADR 0044）：`vibeplay publish --source` 才打。
+//! The source that an author chooses to share (QingOS ADR 0044). Packed only for `vibeplay publish --source`.
 //!
-//! 不整个目录打包：目录里有 `target/`（几个 GB）、`.env` 这类东西。只收下面这些，别的一概不收：
+//! It does not pack the whole directory, because that holds things like `target/` (several GB) and `.env`. It takes only these, and nothing else:
 //!
 //! ```text
 //! Cargo.toml  Cargo.lock  app.toml  src/…  assets/…
 //! ```
 //!
-//! 打之前查：压缩后不超过 2 MB，没有像 key 的字符串。服务端还会再查一遍。
+//! Checks before it packs: 2 MB at most after compression, and no strings that look like a key. The server checks again.
 //!
-//! `Cargo.toml` 要让别人也编得了：`vibeplay` 是本机路径的依赖，换成这个 SDK 版本的 git 依赖；
-//! 从 workspace 继承的 `version` 这些，换成 workspace 里写的值。别的本机路径依赖不收。
+//! Other people must be able to build the `Cargo.toml`. If `vibeplay` is a local path dependency, it becomes a git dependency on this SDK version.
+//! Values that come from the workspace, such as `version`, become the values that the workspace has. Other local path dependencies are refused.
 
 use anyhow::{bail, Context, Result};
 use std::path::{Path, PathBuf};
 
-/// 压缩后最多多大。和服务端一样。
+/// The largest size after compression. The same as on the server.
 pub const MAX: usize = 2 << 20;
-/// `app.toml` 没写 `license` 时用的开源协议。
+/// The license when `app.toml` has no `license`.
 pub const DEFAULT_LICENSE: &str = "MIT";
 
-/// 打好的源码：tar.gz 的字节，和里面的每个文件（相对路径、字节数）。
+/// The packed source: the bytes of the tar.gz, and each file in it (relative path, number of bytes).
 pub struct Source {
     pub bytes: Vec<u8>,
     pub files: Vec<(String, u64)>,
     pub license: String,
-    /// 发出去的 Cargo.toml 改了什么：别人才编得了。
+    /// What changed in the published Cargo.toml so that other people can build it.
     pub changed: Vec<String>,
 }
 
-/// 要收的文件，排好序。
+/// The files to take, sorted.
 fn pick(dir: &Path) -> Result<Vec<String>> {
     let mut out = Vec::new();
     for f in ["Cargo.toml", "Cargo.lock", "app.toml"] {
@@ -45,7 +45,7 @@ fn pick(dir: &Path) -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// 一个目录下的文件，跳过隐藏的。没有这个目录是空的。
+/// The files in a directory, without hidden files. Empty if the directory does not exist.
 fn walk(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut out = Vec::new();
     if !dir.is_dir() {
@@ -65,10 +65,10 @@ fn walk(dir: &Path) -> Result<Vec<PathBuf>> {
     Ok(out)
 }
 
-/// 一条 key 的样子：开头、后面的字符、至少几个、叫什么。
+/// What a key looks like: its prefix, the characters after it, the minimum number of them, and the name of the key.
 type Rule = (&'static str, fn(u8) -> bool, usize, &'static str);
 
-/// 像 key 的字符串：回它像什么。和服务端查的一样。
+/// Find a string that looks like a key. Returns what it looks like. The server does the same check.
 pub fn secret(text: &str) -> Option<&'static str> {
     let run = |at: usize, ok: fn(u8) -> bool| text.as_bytes()[at..].iter().take_while(|b| ok(**b)).count();
     let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'-';
@@ -99,16 +99,16 @@ pub fn secret(text: &str) -> Option<&'static str> {
     None
 }
 
-/// 开源协议：`app.toml` 的 `[app] license`，没写是 MIT。
+/// The license: `license` in `[app]` of `app.toml`. The default is MIT.
 fn license(dir: &Path) -> Result<String> {
     let t: toml::Value = toml::from_str(&std::fs::read_to_string(dir.join("app.toml"))?).context(crate::pick("app.toml 读不了", "Cannot read app.toml."))?;
     Ok(t.get("app").and_then(|a| a.get("license")).and_then(|l| l.as_str()).filter(|l| !l.trim().is_empty()).unwrap_or(DEFAULT_LICENSE).to_string())
 }
 
-/// SDK 的仓库：别人编的时候从这里拿 `vibeplay`。
+/// The SDK repository: other people get `vibeplay` from here when they build.
 const REPO: &str = "https://github.com/second-state/vibeplay-sdk";
 
-/// 往上找 workspace 的 Cargo.toml。
+/// Go up the directories to find the Cargo.toml of the workspace.
 fn workspace(dir: &Path) -> Option<toml::Table> {
     for d in dir.ancestors().skip(1) {
         if let Ok(Ok(t)) = std::fs::read_to_string(d.join("Cargo.toml")).map(|s| s.parse::<toml::Table>()) {
@@ -120,7 +120,7 @@ fn workspace(dir: &Path) -> Option<toml::Table> {
     None
 }
 
-/// 发出去的 `Cargo.toml`：别人拿到也编得了。回新的字节，和改了什么（没改是空的）。
+/// The published `Cargo.toml`, which other people can build. Returns the new bytes and what changed (empty if nothing changed).
 fn portable_cargo(dir: &Path) -> Result<(Vec<u8>, Vec<String>)> {
     let raw = std::fs::read_to_string(dir.join("Cargo.toml")).context(crate::pick("读不了 Cargo.toml", "Cannot read Cargo.toml."))?;
     let mut t: toml::Table = raw.parse().context(crate::pick("Cargo.toml 读不了", "Cannot parse Cargo.toml."))?;
@@ -158,7 +158,7 @@ fn portable_cargo(dir: &Path) -> Result<(Vec<u8>, Vec<String>)> {
     Ok((toml::to_string(&t)?.into_bytes(), changed))
 }
 
-/// 打源码。不对就报错，说是哪个文件。
+/// Pack the source. If something is wrong, return an error that names the file.
 pub fn pack(dir: &Path) -> Result<Source> {
     let names = pick(dir)?;
     for need in ["Cargo.toml", "app.toml"] {
@@ -226,7 +226,7 @@ mod tests {
         let names: Vec<&str> = s.files.iter().map(|f| f.0.as_str()).collect();
         assert_eq!(names, ["Cargo.toml", "app.toml", "assets/cover.png", "src/lib.rs"]);
         assert_eq!(s.license, "Apache-2.0");
-        assert_eq!(pack(&dir).unwrap().bytes, s.bytes, "每次打出来一样");
+        assert_eq!(pack(&dir).unwrap().bytes, s.bytes, "each pack gives the same bytes");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -250,12 +250,12 @@ mod tests {
         assert_eq!(changed.len(), 3);
         std::fs::write(dir.join("Cargo.toml"), "[package]\nname = \"sky\"\n[dependencies]\nmine = { path = \"../mine\" }\n").unwrap();
         assert!(portable_cargo(&dir).unwrap_err().to_string().contains("mine"));
-        std::fs::write(dir.join("Cargo.toml"), "# 注释留着\n[package]\nname = \"sky\"\n").unwrap();
-        assert_eq!(portable_cargo(&dir).unwrap(), (b"# \xe6\xb3\xa8\xe9\x87\x8a\xe7\x95\x99\xe7\x9d\x80\n[package]\nname = \"sky\"\n".to_vec(), vec![]), "不用改就原样");
+        std::fs::write(dir.join("Cargo.toml"), "# keep this comment\n[package]\nname = \"sky\"\n").unwrap();
+        assert_eq!(portable_cargo(&dir).unwrap(), (b"# keep this comment\n[package]\nname = \"sky\"\n".to_vec(), vec![]), "no change needed, so the bytes stay the same");
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// 四款样板的源码拿出 SDK 也编得了（要网：从 git 拿 vibeplay）。`cargo test -- --ignored` 跑。
+    /// The source of the four sample games builds outside the SDK too (needs a network: it gets vibeplay from git). Run it with `cargo test -- --ignored`.
     #[test]
     #[ignore]
     fn the_examples_build_from_their_source() {
@@ -273,7 +273,7 @@ mod tests {
                 .status()
                 .unwrap()
                 .success();
-            assert!(ok, "{name} 的源码拿出来编不了");
+            assert!(ok, "the source of {name} does not build on its own");
             let _ = std::fs::remove_dir_all(&out);
         }
     }
@@ -293,7 +293,7 @@ mod tests {
         assert_eq!(secret("-----BEGIN PRIVATE KEY-----"), Some(crate::pick("私钥", "a private key")));
         assert_eq!(secret("token = ghp_0123456789abcdefghijklmnopqrstuvwxyz"), Some(crate::pick("GitHub 令牌", "a GitHub token")));
         assert_eq!(secret("AKIAABCDEFGHIJKLMNOP"), Some(crate::pick("AWS key", "an AWS key")));
-        assert_eq!(secret("let task-done = 1; // ask-me"), None, "单词里的 sk- 不算");
+        assert_eq!(secret("let task-done = 1; // ask-me"), None, "sk- inside a word does not count");
         assert_eq!(secret("sk-short"), None);
         assert_eq!(secret("fn main() {}"), None);
     }

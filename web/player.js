@@ -1,25 +1,25 @@
-// VibePlay 的网页版宿主：在浏览器里跑一个游戏的 .wasm。
-// 游戏只用 13 个导入函数（qingos-sdk 的 docs/ABI.md「整屏 app 用到的」）。这里一样一样补上：
-// 画面画到 canvas，键盘、手柄、屏上的按钮当键，合成器照 qfull 的 Synth 一行一行抄过来，存档放 localStorage。
-// 页面在 window.VP 里给：{ name, title, wasm（base64）, assets: { 名字: base64 } }。
+// The VibePlay web host: runs the .wasm of a game in the browser.
+// A game uses only 13 import functions (see the full-screen app section in docs/ABI.md of qingos-sdk). This file supplies each of them:
+// the frame goes to a canvas; the keyboard, a gamepad and the buttons on the screen give the keys; the synthesizer is a line-by-line copy of Synth in qfull; saves go to localStorage.
+// The page gives these in window.VP: { name, title, wasm (base64), assets: { name: base64 } }.
 (() => {
   "use strict";
   const W = 240, H = 160, FPS = 60;
   const KEY = { up: 1, down: 2, left: 4, right: 8, a: 16, b: 32, x: 64, y: 128, l1: 256, r1: 512, start: 1024, select: 2048 };
-  // 和 vibeplay run 的窗口一样的键位。
+  // The same keys as the window of vibeplay run.
   const KEYBOARD = {
     ArrowUp: KEY.up, ArrowDown: KEY.down, ArrowLeft: KEY.left, ArrowRight: KEY.right,
     KeyX: KEY.a, KeyZ: KEY.b, KeyS: KEY.x, KeyA: KEY.y, KeyQ: KEY.l1, KeyW: KEY.r1,
     Enter: KEY.start, ShiftRight: KEY.select,
   };
-  // 手柄的标准布局：按位置算，右边下面那个是 A。
+  // The standard gamepad layout, by position: the bottom button on the right side is A.
   const PAD = [[0, KEY.a], [1, KEY.b], [2, KEY.y], [3, KEY.x], [4, KEY.l1], [5, KEY.r1], [8, KEY.select], [9, KEY.start],
     [12, KEY.up], [13, KEY.down], [14, KEY.left], [15, KEY.right]];
 
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const toB64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 
-  // ---- 合成器：照 qfull/src/full.rs 的 Synth 抄，声音才和掌机一样 ----
+  // ---- Synthesizer: a copy of Synth in qfull/src/full.rs, so that it sounds the same as the handheld ----
   const PEAK = 0.25, WAV_MAX_SECS = 2;
   class Synth {
     constructor(rate) { this.rate = rate; this.voices = [0, 1, 2, 3].map(() => ({ hz: 0, left: 0, amp: 0, phase: 0, lfsr: 1 })); this.wavv = null; }
@@ -78,7 +78,7 @@
     return { samples, rate };
   }
 
-  // ---- 语言：地址里的 ?lang=zh / ?lang=en，没写就看浏览器。游戏用 lang() 问 ----
+  // ---- Language: ?lang=zh / ?lang=en in the address. If not set, use the browser language. The game asks with lang() ----
   const vp = window.VP;
   const TEXT = {
     en: {
@@ -115,7 +115,7 @@
   const langBtn = document.getElementById("lang");
   if (langBtn) langBtn.addEventListener("click", () => setLang(lang === "zh" ? "en" : "zh"));
 
-  // ---- 页面 ----
+  // ---- The page ----
   const canvas = document.getElementById("screen");
   const ctx = canvas.getContext("2d");
   const img = ctx.createImageData(W, H);
@@ -131,7 +131,7 @@
     el.addEventListener("pointerdown", on); el.addEventListener("pointerup", off); el.addEventListener("pointerleave", off); el.addEventListener("pointercancel", off);
   }
   canvas.addEventListener("pointerdown", startAudio);
-  // 嵌着这个页面的网页按键：postMessage({ vgKey: "a", down: true })，键名和 data-key 一样；换语言：postMessage({ vgLang: "zh" })。
+  // A page that embeds this one can press keys: postMessage({ vgKey: "a", down: true }). The key names are the same as data-key. To change the language: postMessage({ vgLang: "zh" }).
   addEventListener("message", (e) => {
     const d = e.data;
     if (d && (d.vgLang === "en" || d.vgLang === "zh")) return setLang(d.vgLang);
@@ -139,7 +139,7 @@
     if (!k) return;
     if (d.down) { touch |= k; tapped |= k; startAudio(); } else touch &= ~k;
   });
-  // 页面看不见了（切走、锁屏）：游戏停下，声音也停。回来接着走。
+  // When the page is hidden (another tab, a locked screen), the game and the sound stop. They continue when the page comes back.
   document.addEventListener("visibilitychange", () => {
     if (!audio) return;
     if (document.hidden) audio.suspend(); else audio.resume();
@@ -156,7 +156,7 @@
     return bits;
   }
 
-  // 浏览器要人先按一下才肯出声：第一次按键或点画面时开声音。
+  // The browser plays no sound before the user does something: turn the sound on at the first key or click.
   function startAudio() {
     if (audio) { if (audio.state === "suspended" && !document.hidden) audio.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -170,7 +170,7 @@
     status.textContent = "";
   }
 
-  // ---- 系统给游戏的函数 ----
+  // ---- The functions that the system gives to the game ----
   const store = (k) => `vibeplay:${vp.name}:${k}`;
   const bytes = (p, n) => new Uint8Array(mem.buffer, p, n).slice();
   const text = (p, n) => new TextDecoder().decode(bytes(p, n));
@@ -190,7 +190,7 @@
       ctx.putImageData(img, 0, 0);
       return 0;
     },
-    // 按下又松开都在一帧里的键也算这一帧按着：不然点得快的一下会丢。
+    // A key that goes down and up inside one frame still counts as down in that frame. If not, a fast tap is lost.
     buttons() { const b = (held | touch | tapped | padBits()) & 0xfff; tapped = 0; return b; },
     tone: (ch, hz, ms, vol) => (ch <= 3 && synth.tone(ch, hz >>> 0, ms >>> 0, vol >>> 0) ? 0 : -1),
     tone_wav: (p, n) => (synth.wav(bytes(p, n)) ? 0 : -1),
@@ -214,11 +214,11 @@
     synth = new Synth(48000);
     const module = await WebAssembly.compile(b64(vp.wasm));
     const imports = { qing: {} };
-    // 整屏 app 用不到的导入函数：装得上，调了就出错（和 vibeplay run 一样）。
+    // Import functions that a full-screen app does not use: the game loads, but a call is an error (the same as vibeplay run).
     for (const i of WebAssembly.Module.imports(module)) {
       if (i.kind !== "function") continue;
       imports[i.module] = imports[i.module] || {};
-      imports[i.module][i.name] = i.module === "qing" && qing[i.name] ? qing[i.name] : () => { throw new Error(`整屏 app 不能用 ${i.module}.${i.name}`); };
+      imports[i.module][i.name] = i.module === "qing" && qing[i.name] ? qing[i.name] : () => { throw new Error(`a full-screen app cannot use ${i.module}.${i.name}`); };
     }
     inst = await WebAssembly.instantiate(module, imports);
     mem = inst.exports.memory;

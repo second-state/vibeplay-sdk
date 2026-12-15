@@ -1,11 +1,11 @@
-//! 一个游戏的目录：读清单、查清单、用 cargo 编成 wasm。
+//! The directory of a game: read the manifest, check it, build the game to wasm with cargo.
 
 use crate::pick;
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
-/// 清单 `app.toml` 里命令行用得到的几项。
+/// The fields of the manifest `app.toml` that the command line uses.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Manifest {
     pub app: AppSection,
@@ -14,19 +14,19 @@ pub struct Manifest {
 #[derive(Debug, Clone, Deserialize)]
 pub struct AppSection {
     pub name: String,
-    /// 名字。系统是哪种语言、又没有那种语言的名字时用它。
+    /// The name. Used when there is no name for the system language.
     #[serde(default)]
     pub title: String,
-    /// 中文的名字（可以不写）。
+    /// The Chinese name (optional).
     #[serde(default)]
     pub title_zh: String,
-    /// 英文的名字（可以不写）。
+    /// The English name (optional).
     #[serde(default)]
     pub title_en: String,
     pub command: String,
     #[serde(default)]
     pub screen: String,
-    /// 交哪种画面：不写是 240×160、256 色；"640x480" 是真彩（RGB565），掌机不放大（QingOS 的 ADR 0036）。
+    /// The type of frame. Not set: 240×160, 256 colors. "640x480": true color (RGB565); the handheld does not scale it (QingOS ADR 0036).
     #[serde(default)]
     pub frame: String,
     #[serde(default)]
@@ -35,13 +35,13 @@ pub struct AppSection {
     pub memory_mb: u64,
     #[serde(default)]
     pub cover: String,
-    /// 游戏还是应用：`game`（不写就是）或 `app`。集市按它分两栏。
+    /// Game or app: `game` (the default) or `app`. The Market shows them in two sections.
     #[serde(default)]
     pub kind: String,
 }
 
 impl AppSection {
-    /// 这种语言（`en`、`zh`）下的名字。
+    /// The name in this language (`en`, `zh`).
     pub fn title_in(&self, lang: &str) -> &str {
         let t = if lang == "zh" { &self.title_zh } else { &self.title_en };
         [t, &self.title, &self.name].into_iter().find(|s| !s.is_empty()).unwrap()
@@ -52,14 +52,14 @@ fn sixteen() -> u64 {
     16
 }
 
-/// 一个游戏：目录和清单。
+/// A game: its directory and its manifest.
 pub struct Game {
     pub dir: PathBuf,
     pub m: AppSection,
 }
 
 impl Game {
-    /// 读一个游戏的目录。清单不对就说哪里不对：掌机装的时候也会这样查。
+    /// Read the directory of a game. If the manifest is wrong, say where. The handheld does the same checks at install.
     pub fn open(dir: &Path) -> Result<Game> {
         let path = dir.join("app.toml");
         let text = std::fs::read_to_string(&path).with_context(|| pick(format!("{} 下没有 app.toml：这不是一个游戏的目录", dir.display()), format!("{} has no app.toml. It is not a game directory.", dir.display())))?;
@@ -98,10 +98,10 @@ impl Game {
         Ok(Game { dir: dir.to_path_buf(), m: a })
     }
 
-    /// 用 cargo 编成 wasm（release），返回 .wasm 的路径。
+    /// Build to wasm with cargo (release). Returns the path of the .wasm.
     pub fn build(&self) -> Result<PathBuf> {
         if !self.dir.join("Cargo.toml").is_file() {
-            // 没有源码：用 bin/ 下编好的。
+            // No source: use the built file in bin/.
             let wasm = self.dir.join(&self.m.command).with_extension("wasm");
             return if wasm.is_file() { Ok(wasm) } else { bail!(pick(format!("{} 下没有 Cargo.toml，也没有编好的 {}", self.dir.display(), wasm.display()), format!("{} has no Cargo.toml and no built {}", self.dir.display(), wasm.display()))) };
         }
@@ -109,7 +109,7 @@ impl Game {
     }
 }
 
-/// 用 cargo 把一个目录编成 wasm，返回 .wasm 的路径。
+/// Build a directory to wasm with cargo. Returns the path of the .wasm.
 pub fn build(dir: &Path) -> Result<PathBuf> {
     let out = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
         .args(["build", "--release", "--quiet", "--target", "wasm32-unknown-unknown", "--message-format=json-render-diagnostics", "--manifest-path"])
@@ -124,7 +124,7 @@ pub fn build(dir: &Path) -> Result<PathBuf> {
     let mut found = None;
     for line in String::from_utf8_lossy(&out.stdout).lines() {
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
-        // cargo 回的路径可能没解开符号链接（macOS 的 /var 是 /private/var）：两边都解开再比。
+        // The path from cargo can contain symbolic links (on macOS, /var is /private/var). Resolve both sides, then compare.
         if v["reason"] != "compiler-artifact" || v["manifest_path"].as_str().and_then(|p| std::fs::canonicalize(p).ok()).as_deref() != Some(manifest.as_path()) {
             continue;
         }
@@ -137,7 +137,7 @@ pub fn build(dir: &Path) -> Result<PathBuf> {
     found.with_context(|| pick(format!("{} 编完了，没找到 .wasm（Cargo.toml 要有 crate-type = [\"cdylib\", \"rlib\"]）", dir.display()), format!("{} is built, but there is no .wasm file (Cargo.toml must have crate-type = [\"cdylib\", \"rlib\"])", dir.display())))
 }
 
-/// 命令行给的是一个目录还是一个 .wasm、.cwasm 文件：回要跑的模块、名字、内存上限。
+/// The command line gives a directory, or a .wasm or .cwasm file. Returns the module to run, the name and the memory limit.
 pub fn module_of(path: &Path) -> Result<(PathBuf, String, u64)> {
     if path.is_file() {
         let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("game").to_string();

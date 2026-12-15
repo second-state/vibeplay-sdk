@@ -1,13 +1,21 @@
-//! 游戏《疾风邮差》：横版跳跃。角色、关卡、画面、音乐都是自己做的。
+//! The game Gale Courier: a side-scrolling platformer. The characters, levels, graphics and music are all our own work.
 //!
-//! 小邮差送急件：一路往右跑，跳过坑，踩发条兵，顶箱子拿邮票，走进邮局的门过关。六关，最后一关和邮件大盗打一场。
-//! 十字键左右走，按住 B 跑，A 跳（按得久跳得高），大个子按下蹲。拿了纸飞机以后 B 扔纸飞机。START 开始、暂停。
+//! A little courier delivers urgent letters. Run right, jump over pits, stomp walkers, bump boxes to get stamps, and go
+//! through the post office door to clear the level. There are six levels. The last one ends in a fight with the mail
+//! thief.
+//! The D-pad moves left and right. Hold B to run. A jumps (a longer press jumps higher). Down makes the big hero
+//! crouch. After he gets the paper plane, B throws planes. START starts and pauses the game.
 //!
-//! 手感照那个年代最好的横版跳跃做：起步慢、跑起来快，回头要刹车；跳的高度看按多久、跑多快；踩敌人弹起来，连踩分越来越高。
-//! 包裹箱里有：邮票、加急包裹（变大，能顶碎旧木箱，挨一下变回小个子）、纸飞机（能扔）、金邮票（一阵子谁也碰不了你）。
-//! 还有看不见的箱子，顶出来一封粉色的信，多一条命。邮票攒到一百张也多一条命。
+//! The controls feel like the best platformers of that era. The hero starts slowly, runs fast, and skids when he turns
+//! around. The jump height depends on how long you hold A and how fast he runs. He bounces off a stomped enemy, and
+//! each stomp in a chain scores more.
+//! Mail boxes contain: stamps, the express parcel (the hero becomes big and can break old crates; one hit makes him
+//! small again), the paper plane (he can throw planes) and the gold stamp (nothing can hurt him for a while).
+//! There are also hidden crates. A bump brings out a pink letter, which gives one more life. One hundred stamps also
+//! give one more life.
 //!
-//! 位置和速度用 1/256 像素的整数（`FX`），同样的按键每次跑出来一样。
+//! Positions and speeds are integers in units of 1/256 pixel (`FX`), so the same key presses always give the same
+//! result.
 
 mod art;
 mod levels;
@@ -19,13 +27,13 @@ use levels::LEVELS;
 use vibeplay::full::{key, lang, tone_wav, Channel, Frame, Keys, Music, Sprite, H, W};
 use std::sync::Mutex;
 
-/// 一个像素是 256 份。
+/// One pixel is 256 units.
 const FX: i32 = 256;
-/// 一格 16 像素，地图 10 行。
+/// One tile is 16 pixels. The map has 10 rows.
 const T: i32 = 16;
 const ROWS: usize = 10;
 
-// 主角的手感（1/256 像素每帧）。
+// How the hero moves (in 1/256 pixel per frame).
 const WALK_MAX: i32 = 384;
 const RUN_MAX: i32 = 640;
 const ACC_WALK: i32 = 10;
@@ -37,16 +45,16 @@ const JUMP_RUN_V: i32 = 1152;
 const G_HOLD: i32 = 32;
 const G_FALL: i32 = 128;
 const MAX_FALL: i32 = 1152;
-/// 一关多少时间（一格是 24 帧）。
+/// The time for one level (one time unit is 24 frames).
 const TIME: u32 = 300;
 const TIME_FRAMES: u32 = 24;
-/// 无敌多久、挨打以后闪多久。
+/// How long the gold stamp works, and how long the hero flashes after a hit.
 const STAR_TIME: u32 = 600;
 const HURT_TIME: u32 = 120;
-/// 存档：开到第几关、最高分。
+/// The save data: the last unlocked level and the high score.
 const SAVE: &str = "progress";
 
-// ---------- 地图块 ----------
+// ---------- Map tiles ----------
 const EMPTY: u8 = 0;
 const GROUND: u8 = 1;
 const WALL: u8 = 2;
@@ -70,7 +78,7 @@ fn solid(t: u8) -> bool {
     matches!(t, GROUND | WALL | STONEB | CRATE | MAIL | MAIL_POWER | MAIL_GOLD | MULTI | USED | CH_TL | CH_TR | CH_BL | CH_BR | VENT)
 }
 
-/// 连踩、连撞的分：踩到第十个以后每个多一条命。
+/// The scores for a chain of stomps and for a chain of kicks. After the tenth stomp, each stomp gives one more life.
 const COMBO: [u32; 10] = [100, 200, 400, 500, 800, 1000, 2000, 4000, 5000, 8000];
 const KICK_COMBO: [u32; 7] = [500, 800, 1000, 2000, 4000, 5000, 8000];
 
@@ -78,7 +86,7 @@ const KICK_COMBO: [u32; 7] = [500, 800, 1000, 2000, 4000, 5000, 8000];
 pub enum Kind {
     Walker,
     CanBug,
-    /// 罐头虫缩进了罐头。`vx` 不是 0 就是被踢着滚。
+    /// A can bug inside its can. If `vx` is not 0, the can rolls from a kick.
     Can,
     Crow,
     Spiky,
@@ -88,9 +96,9 @@ pub enum Kind {
     PlaneItem,
     Gold,
     Love,
-    /// 主角扔的纸飞机。
+    /// A paper plane that the hero threw.
     Shot,
-    /// 邮件大盗扔的信。
+    /// A letter that the mail thief threw.
     Letter,
 }
 
@@ -110,7 +118,8 @@ impl Kind {
     }
 }
 
-/// 会动的一样东西：敌人、道具、子弹。x、y 是左上角（1/256 像素），w、h 是像素。
+/// A thing that moves: an enemy, an item or a shot. x and y are the top left corner (1/256 pixel). w and h are in
+/// pixels.
 #[derive(Debug, Clone)]
 pub struct Mob {
     pub kind: Kind,
@@ -121,22 +130,22 @@ pub struct Mob {
     pub w: i32,
     pub h: i32,
     pub ground: bool,
-    /// 被打倒了：翻过来掉下去，还剩几帧。
+    /// The enemy is knocked out: it turns over and falls. This counts the frames since then.
     pub dying: u32,
-    /// 被踩扁了：扁着还剩几帧。
+    /// The enemy is flat after a stomp. This counts the frames since then.
     pub flat: u32,
     pub hp: i32,
-    /// 通用的计时：罐头里醒来、煤球冒头、大盗扔信。
+    /// A general timer: to wake up in the can, to come out of the chimney, to throw a letter.
     pub timer: u32,
-    /// 从箱子里冒出来还剩几帧（这时不动、不能拿）。
+    /// How many more frames it needs to come out of the box (it does not move and the hero cannot take it).
     pub rise: u32,
-    /// 出生的地方（像素）：乌鸦绕着它飞，煤球在这个烟囱里。
+    /// The place where it started (pixels): the crow flies around this height, and the soot lives in this chimney.
     pub home: (i32, i32),
-    /// 被踢的罐头连着撞倒了几个。
+    /// How many enemies the kicked can has knocked out in a row.
     pub combo: usize,
-    /// 刚被踢出去：几帧内不伤主角。
+    /// The can was kicked just now: it does not hurt the hero for a few frames.
     pub grace: u32,
-    /// 大盗被踩了以后闪的几帧。
+    /// How many more frames the mail thief flashes after a hit.
     pub hurt: u32,
 }
 
@@ -168,7 +177,7 @@ impl Mob {
     }
 }
 
-/// 会动的踏板：横着或竖着来回走。
+/// A lift: it moves back and forth, or up and down.
 #[derive(Debug, Clone)]
 pub struct Lift {
     pub x: i32,
@@ -176,7 +185,7 @@ pub struct Lift {
     pub vertical: bool,
     origin: (i32, i32),
     t: i32,
-    /// 这一帧挪了多少像素：站在上面的跟着挪。
+    /// How many pixels it moved in this frame. The hero on top moves with it.
     pub dx: i32,
     pub dy: i32,
 }
@@ -186,7 +195,8 @@ const LIFT_W: i32 = 48;
 impl Lift {
     fn step(&mut self) {
         self.t += 1;
-        // 来回走：一个三角波。横着 ±96 像素、一帧一像素；竖着 ±40 像素、两帧一像素。
+        // Back and forth as a triangle wave. Sideways: +/-96 pixels, one pixel per frame.
+        // Up and down: +/-40 pixels, one pixel per two frames.
         let (range, slow) = if self.vertical { (40, 2) } else { (96, 1) };
         let period = range * 4 * slow;
         let p = self.t.rem_euclid(period) / slow;
@@ -199,7 +209,7 @@ impl Lift {
     }
 }
 
-/// 主角。x、y 是碰撞框的左上角（1/256 像素）。
+/// The hero. x and y are the top left corner of the collision box (1/256 pixel).
 #[derive(Debug, Clone)]
 pub struct Hero {
     pub x: i32,
@@ -211,11 +221,11 @@ pub struct Hero {
     pub ground: bool,
     pub dir: i32,
     pub crouch: bool,
-    /// 挨打以后闪着、碰不着：还剩几帧。
+    /// After a hit the hero flashes and nothing can touch him: how many more frames.
     pub hurt: u32,
-    /// 无敌还剩几帧。
+    /// How many more frames the gold stamp works.
     pub star: u32,
-    /// 变大、变小的那一下：还剩几帧，这时全场停住。
+    /// The change to big or to small: how many more frames. The whole game stops during this time.
     pub morph: u32,
     morph_to_big: bool,
     pub dead: Option<u32>,
@@ -223,13 +233,14 @@ pub struct Hero {
     skid: bool,
     anim: u32,
     walk: usize,
-    /// 这一跳里连踩了几个。
+    /// How many enemies he stomped in this jump.
     pub combo: usize,
-    /// 无敌时撞倒了几个。
+    /// How many enemies he knocked out with the gold stamp.
     star_combo: usize,
-    /// 站在第几个踏板上。
+    /// The index of the lift that he stands on.
     on_lift: Option<usize>,
-    /// 刚离开地面几帧内还能起跳（跑过坑边时手慢一点也行）。
+    /// For a few frames after he leaves the ground he can still jump (so a press just after the edge of a pit still
+    /// works).
     coyote: u32,
 }
 
@@ -260,12 +271,12 @@ impl Hero {
 struct Popup {
     x: i32,
     y: i32,
-    /// 空的是「多一条命」：出字时才按系统语言选。
+    /// Empty means "one more life": the draw code picks the text in the system language.
     text: String,
     t: u32,
 }
 
-/// 顶碎的木箱飞出去的碎块。
+/// A piece that flies off a broken crate.
 #[derive(Debug, Clone)]
 struct Debris {
     x: i32,
@@ -274,7 +285,7 @@ struct Debris {
     vy: i32,
 }
 
-/// 从箱子里跳出来又落回去的邮票（只是画）。
+/// A stamp that jumps out of a box and falls back (only a picture).
 #[derive(Debug, Clone)]
 struct PopStamp {
     x: i32,
@@ -285,13 +296,13 @@ struct PopStamp {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Title,
-    /// 关卡开头：关名、还有几条命。
+    /// The start of a level: the level name and how many lives are left.
     Intro,
     Play,
-    /// 走进邮局的门，剩下的时间换成分。
+    /// The hero goes through the post office door, and the time left becomes score.
     Clear,
     Over,
-    /// 六关都送到了。
+    /// All six levels are done.
     Ending,
 }
 
@@ -370,7 +381,7 @@ fn overlap(a: (i32, i32, i32, i32), b: (i32, i32, i32, i32)) -> bool {
     a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
 }
 
-/// 一段自己生成的噪声，慢慢变小：木箱碎了、大盗倒下。
+/// Noise that the game makes itself. It fades out. For a crate that breaks and for the fall of the mail thief.
 fn boom_wav(tenths: u32, seed: u32) -> Vec<u8> {
     let rate = 8000u32;
     let n = (rate * tenths / 10) as usize;
@@ -412,7 +423,7 @@ pub struct Game {
     pub mode: Mode,
     timer: u32,
     tick: u32,
-    /// 第几关（从 0 数）。
+    /// The level number (from 0).
     pub level: usize,
     pub unlocked: usize,
     pub hi: u32,
@@ -426,16 +437,16 @@ pub struct Game {
     pub hero: Hero,
     pub mobs: Vec<Mob>,
     pub lifts: Vec<Lift>,
-    /// 还没出场的敌人：种类、格子。画面走到了才放出来。
+    /// Enemies that are not in the game yet: kind and position. They come in when the view gets near them.
     spawns: Vec<(Kind, i32, i32)>,
     debris: Vec<Debris>,
     popups: Vec<Popup>,
     pops: Vec<PopStamp>,
-    /// 被顶起来的格：格子、还剩几帧。
+    /// Tiles that jump from a bump: the tile and how many more frames.
     bumps: Vec<(usize, usize, u32)>,
-    /// 连着顶邮票的木箱：格子、还能顶几张、到第几帧为止。
+    /// Crates that give many stamps: the tile, how many stamps are left, and the last frame.
     multi: Vec<(usize, usize, u32, u32)>,
-    /// 画面左边（像素）。只往右走。
+    /// The left edge of the view (pixels). It only moves right.
     pub cam: i32,
     start: (i32, i32),
     checkpoint: Option<(i32, i32)>,
@@ -444,7 +455,7 @@ pub struct Game {
     pub boss_dead: bool,
     paused: bool,
     hurry: bool,
-    /// 排着的短音：第几帧响、声道、频率、毫秒、音量。
+    /// Short notes in a queue: the start frame, channel, frequency, milliseconds and volume.
     jingle: Vec<(u32, Channel, u32, u32, u32)>,
     boom: Vec<u8>,
 }
@@ -514,7 +525,7 @@ impl Game {
         let _ = vibeplay::save(SAVE, format!("{},{}", self.unlocked, self.hi).as_bytes());
     }
 
-    // ---------- 声音 ----------
+    // ---------- Sound ----------
 
     fn sfx(&mut self, ch: Channel, hz: u32, ms: u32, vol: u32) {
         self.music.sfx(ch, hz, ms, vol);
@@ -535,7 +546,8 @@ impl Game {
         }
     }
 
-    /// 放这一关的曲子：无敌时换成快的，大盗在场换成打斗的，时间不多了放快一点。
+    /// Plays the song of this level. The gold stamp has a fast song, and the mail thief has a fight song.
+    /// The song is faster when there is little time left.
     fn play_music(&mut self) {
         let theme = LEVELS[self.level].theme;
         let boss = !self.boss_dead && self.mobs.iter().any(|m| m.kind == Kind::Boss && m.live());
@@ -549,9 +561,9 @@ impl Game {
         self.music.play(song);
     }
 
-    // ---------- 地图 ----------
+    // ---------- Map ----------
 
-    /// 读第 `i` 关：地图块、敌人、踏板、起点、门。
+    /// Loads level `i`: the tiles, enemies, lifts, start and door.
     pub fn load(&mut self, i: usize) {
         let rows = levels::rows(&LEVELS[i]);
         self.width = rows.iter().map(|r| r.len()).max().unwrap_or(1);
@@ -610,7 +622,7 @@ impl Game {
         self.map[ty as usize][tx as usize]
     }
 
-    /// 这块地方有实心的格。
+    /// There is a solid tile in this area.
     pub fn hits(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
         for ty in y.div_euclid(T)..=(y + h - 1).div_euclid(T) {
             for tx in x.div_euclid(T)..=(x + w - 1).div_euclid(T) {
@@ -622,7 +634,7 @@ impl Game {
         false
     }
 
-    // ---------- 开局 ----------
+    // ---------- Start a game ----------
 
     fn new_game(&mut self) {
         self.score = 0;
@@ -639,7 +651,8 @@ impl Game {
         self.music.stop();
     }
 
-    /// 从起点（过了中途点就从中途点）开始这一关。大小、纸飞机留着。
+    /// Starts this level from the start point, or from the checkpoint if the hero passed it. Keeps his size and paper
+    /// plane.
     pub fn start_level(&mut self) {
         let (big, plane) = (self.hero.big, self.hero.plane);
         self.load(self.level);
@@ -667,7 +680,7 @@ impl Game {
         (self.width as i32 * T - W as i32).max(0)
     }
 
-    // ---------- 一帧 ----------
+    // ---------- One frame ----------
 
     pub fn step(&mut self) {
         self.tick += 1;
@@ -724,7 +737,7 @@ impl Game {
             self.hero.morph -= 1;
             return;
         }
-        // 时间：一格 24 帧。剩一百时提醒一下，曲子快一点。
+        // Time: one unit is 24 frames. At one hundred a sound warns the player, and the song becomes faster.
         self.time_frames += 1;
         if self.time_frames >= TIME_FRAMES {
             self.time_frames = 0;
@@ -770,7 +783,7 @@ impl Game {
             p.t += 1;
             p.t < 45
         });
-        // 无敌快完了，换回原来的曲子。
+        // The gold stamp has ended: go back to the usual song.
         if self.hero.star > 0 {
             self.hero.star -= 1;
             if self.hero.star == 0 {
@@ -778,7 +791,7 @@ impl Game {
             }
         }
         self.hero.hurt = self.hero.hurt.saturating_sub(1);
-        // 走到门口：进门。钟楼的门要大盗倒下才开。
+        // At the door: go in. The clock tower door opens only after the mail thief is down.
         let (hx, hy, hw, hh) = self.hero.rect();
         let locked = self.spawns.iter().any(|s| s.0 == Kind::Boss) || self.mobs.iter().any(|m| m.kind == Kind::Boss);
         if !locked && self.hero.ground && overlap((hx, hy, hw, hh), (self.door.0 + 4, self.door.1 - 8, 8, 24)) {
@@ -794,7 +807,7 @@ impl Game {
         }
     }
 
-    // ---------- 主角 ----------
+    // ---------- The hero ----------
 
     fn drive_hero(&mut self) {
         let k = &self.keys;
@@ -805,7 +818,8 @@ impl Game {
         let fire = k.pressed(key::B);
         let h = &mut self.hero;
         let input = if left == right { 0 } else if left { -1 } else { 1 };
-        // 蹲：大个子在地上按下。蹲着不走，会滑一会儿。站起来时头顶有东西就接着蹲。
+        // Crouch: the big hero presses Down on the ground. He cannot walk, but he slides for a while.
+        // If something is above his head when he wants to stand up, he stays down.
         let was_crouch = h.crouch;
         h.crouch = h.big && h.ground && down;
         if was_crouch && !h.crouch {
@@ -826,7 +840,7 @@ impl Game {
             h.vx -= h.vx.signum() * DECEL.min(h.vx.abs());
         } else if input != 0 {
             if h.ground && h.vx != 0 && h.vx.signum() != input {
-                // 回头先刹车。
+                // Skid before he turns around.
                 h.vx += input * SKID;
                 h.skid = true;
                 if h.vx.signum() == input {
@@ -838,7 +852,7 @@ impl Game {
                     h.vx = input * max;
                 }
             } else if h.ground {
-                // 松了 B：从跑的速度慢慢降到走的。
+                // B is not down: slow down from the run speed to the walk speed.
                 h.vx -= input * DECEL;
             }
             if h.ground {
@@ -847,7 +861,7 @@ impl Game {
         } else if h.ground {
             h.vx -= h.vx.signum() * DECEL.min(h.vx.abs());
         }
-        // 起跳：跑得快跳得高。
+        // Jump: a faster run gives a higher jump.
         if h.ground {
             h.coyote = 4;
         } else {
@@ -879,7 +893,7 @@ impl Game {
             self.arpeggio(Channel::Square2, &[1568, 1175], 2, 30);
         }
         self.move_hero();
-        // 动画：走得越快脚换得越快。
+        // Animation: the feet change faster when he moves faster.
         let h = &mut self.hero;
         if h.ground && h.vx != 0 {
             h.anim += (h.vx.abs() / 64 + 2) as u32;
@@ -894,7 +908,7 @@ impl Game {
     }
 
     fn move_hero(&mut self) {
-        // 站在踏板上：先跟着踏板挪。
+        // On a lift: first move with the lift.
         if let Some(i) = self.hero.on_lift {
             let (dx, dy) = (self.lifts[i].dx, self.lifts[i].dy);
             let (x, y) = self.hero.px();
@@ -903,13 +917,13 @@ impl Game {
                 self.hero.x += dx * FX;
             }
             if dy < 0 && self.hits(x, y + dy, w, h) {
-                // 被踏板顶到天花板：放它走。
+                // The lift pushes him into the ceiling: he comes off the lift.
                 self.hero.on_lift = None;
             } else {
                 self.hero.y += dy * FX;
             }
         }
-        // 横着：一个像素一个像素走，撞墙停。不能走出画面左边。
+        // Sideways: move one pixel at a time and stop at a wall. He cannot go past the left edge of the view.
         let (mut x, y) = self.hero.px();
         let (w, h) = (self.hero.w(), self.hero.h());
         let tx = (self.hero.x + self.hero.vx).div_euclid(FX);
@@ -928,7 +942,7 @@ impl Game {
         } else {
             self.hero.x += self.hero.vx;
         }
-        // 竖着。
+        // Up and down.
         let (x, mut y) = self.hero.px();
         let ty = (self.hero.y + self.hero.vy).div_euclid(FX);
         let mut stop = false;
@@ -942,7 +956,7 @@ impl Game {
                     break;
                 }
                 if self.hits(x, y - 1, w, h) {
-                    // 头擦到格子的边：往旁边让一点（四个像素以内）就过去。
+                    // The head touches the edge of a tile: move aside by four pixels or less to pass it.
                     if let Some(nx) = (1..=4).flat_map(|d| [x + d, x - d]).find(|&nx| !self.hits(nx, y - 1, w, h) && !self.hits(nx, y, w, h)) {
                         self.hero.x = nx * FX;
                         return self.move_hero_rest(nx, y, s);
@@ -959,7 +973,7 @@ impl Game {
         self.finish_vertical(x, y, stop, head);
     }
 
-    /// 让过格子边以后接着往上走完这一帧。
+    /// After the side step around the tile edge, completes the upward move of this frame.
     fn move_hero_rest(&mut self, x: i32, y: i32, _s: i32) {
         let ty = (self.hero.y + self.hero.vy).div_euclid(FX);
         let (w, h) = (self.hero.w(), self.hero.h());
@@ -987,7 +1001,7 @@ impl Game {
             self.hero.y = y * FX;
             if self.hero.vy < 0 {
                 self.hero.vy = 0;
-                // 顶到了：顶哪一格看主角中间对着哪一格。
+                // A bump: the tile above the middle of the hero gets it.
                 let t = head.unwrap_or(((x + w / 2).div_euclid(T), (y - 1).div_euclid(T)));
                 self.bump(t.0, t.1);
             } else {
@@ -1012,7 +1026,7 @@ impl Game {
                 self.hero.walk = 0;
             }
         }
-        // 碰到邮票就拿。
+        // Take the stamps that he touches.
         let (x, y) = self.hero.px();
         for ty in y.div_euclid(T)..=(y + h - 1).div_euclid(T) {
             for tx in x.div_euclid(T)..=(x + w - 1).div_euclid(T) {
@@ -1031,10 +1045,10 @@ impl Game {
         }
     }
 
-    /// 往上走一个像素会不会撞到看不见的箱子（只从下面撞得出来）。
+    /// Finds whether one pixel up hits a hidden crate (it only appears when the hero hits it from below).
     fn head_hit(&self, x: i32, y: i32, w: i32) -> Option<(i32, i32)> {
         let ty = y.div_euclid(T);
-        // 只在头正好碰到格子的下沿时算。
+        // Only when the head is exactly at the bottom edge of the tile.
         if (y + 1).rem_euclid(T) != 0 {
             return None;
         }
@@ -1042,7 +1056,7 @@ impl Game {
         (self.tile(cx, ty) == HIDDEN).then_some((cx, ty))
     }
 
-    /// 脚下一个像素有地（实心的格或者踏板的顶）。
+    /// There is ground one pixel below the feet (a solid tile or the top of a lift).
     fn feet_blocked(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
         self.hits(x, y + 1, w, h) || self.lift_under(x, y, w, h).is_some()
     }
@@ -1068,7 +1082,7 @@ impl Game {
     fn dying(&mut self, t: u32) {
         let t = t + 1;
         self.hero.dead = Some(t);
-        // 停一下，再跳起来掉出画面。
+        // Wait a moment, then jump up and fall out of the view.
         if t > 30 {
             self.hero.vy = (self.hero.vy + G_FALL / 2).min(MAX_FALL);
             self.hero.y += self.hero.vy;
@@ -1089,7 +1103,8 @@ impl Game {
         }
     }
 
-    /// 挨了一下：无敌不算，闪着不算；大个子变小，小个子倒下。
+    /// The hero takes a hit. Nothing happens with the gold stamp or while he flashes. The big hero becomes small,
+    /// and the small hero dies.
     fn hurt_hero(&mut self) {
         let h = &mut self.hero;
         if h.star > 0 || h.hurt > 0 || h.dead.is_some() {
@@ -1131,7 +1146,7 @@ impl Game {
         }
     }
 
-    /// 从下面顶了一格。
+    /// The hero bumps a tile from below.
     pub fn bump(&mut self, tx: i32, ty: i32) {
         let t = self.tile(tx, ty);
         if !(0..self.width as i32).contains(&tx) || !(0..ROWS as i32).contains(&ty) {
@@ -1194,7 +1209,8 @@ impl Game {
             return;
         }
         self.bumps.push((ux, uy, 8));
-        // 站在这格上面的敌人翻倒，道具弹一下换方向；上面一格的邮票也拿到。
+        // An enemy on top of this tile falls over. An item bounces and can change direction. The hero also gets a stamp
+        // in the tile above.
         let top = (px, py - 4, T, 6);
         let mut kills = Vec::new();
         for (i, m) in self.mobs.iter_mut().enumerate() {
@@ -1222,7 +1238,7 @@ impl Game {
         self.add_stamp();
     }
 
-    // ---------- 敌人和道具 ----------
+    // ---------- Enemies and items ----------
 
     fn spawn_mobs(&mut self) {
         let edge = self.cam + W as i32 + 24;
@@ -1233,7 +1249,7 @@ impl Game {
                 self.spawns.remove(i);
                 let mut m = Mob::new(kind, x, y);
                 if kind == Kind::Soot {
-                    // 煤球先藏在烟囱里。
+                    // The soot first hides in the chimney.
                     m.timer = 60;
                 }
                 self.mobs.push(m);
@@ -1246,7 +1262,7 @@ impl Game {
         }
     }
 
-    /// 带重力走一帧，撞墙回头。`edge` 是走到台子边会不会回头。回横着撞没撞墙。
+    /// Moves one frame and stops at walls. With `gravity`, it also falls. Returns whether it hit a wall sideways.
     fn walk(&mut self, i: usize, gravity: bool) -> bool {
         let m = &self.mobs[i];
         let (mut x, y) = m.px();
@@ -1338,7 +1354,7 @@ impl Game {
                         self.sfx(Channel::Square2, 110, 30, 30);
                     }
                     if !rolling {
-                        // 缩着的罐头过一会儿伸出腿来。
+                        // After a while the bug puts its legs out of the can.
                         let m = &mut self.mobs[i];
                         m.timer += 1;
                         if m.timer > 360 {
@@ -1367,7 +1383,8 @@ impl Game {
                     m.y = (m.home.1 + wave as i32) * FX;
                 }
                 Kind::Soot => {
-                    // 在烟囱里：藏着、冒头、待一会儿、缩回去。主角站在烟囱旁边时不出来。
+                    // In the chimney: hide, come up, stay for a while, go back. It does not come out while the hero is
+                    // near the chimney.
                     let m = &mut self.mobs[i];
                     m.timer += 1;
                     let near = (hero.0 + hero.2 / 2 - (m.home.0 + 7)).abs() < 24;
@@ -1401,7 +1418,7 @@ impl Game {
                 }
             }
         }
-        // 踢着滚的罐头撞别的敌人；纸飞机打敌人。
+        // A can that rolls hits other enemies. A paper plane also hits enemies.
         for i in 0..self.mobs.len() {
             let (kind, live, rolling) = (self.mobs[i].kind, self.mobs[i].live(), self.mobs[i].vx != 0);
             if !live || !((kind == Kind::Can && rolling) || kind == Kind::Shot) {
@@ -1439,7 +1456,7 @@ impl Game {
                 }
             }
         }
-        // 出了画面太远、掉下去了、扁了够久了：拿掉。
+        // Remove things that are too far out of the view, that fell down, or that were flat for long enough.
         let cam = self.cam;
         self.mobs.retain(|m| {
             let (x, y) = m.px();
@@ -1447,12 +1464,12 @@ impl Game {
         });
     }
 
-    /// 蒸汽口三秒喷一次，喷一秒。
+    /// A vent blows steam every three seconds, for one second.
     pub fn steam_on(&self) -> bool {
         (100..160).contains(&(self.tick % 180))
     }
 
-    /// 看得见的蒸汽口上面那一柱（两格高）。
+    /// The steam columns above the visible vents (two tiles high).
     fn steam_rects(&self) -> Vec<(i32, i32, i32, i32)> {
         let x0 = self.cam.div_euclid(T);
         let mut out = Vec::new();
@@ -1475,7 +1492,8 @@ impl Game {
         let (hx, _, _, _) = self.hero.rect();
         let m = &mut self.mobs[i];
         m.timer += 1;
-        // 在台子上来回走，隔一会儿跳一下、扔一封信，血少了更凶。
+        // Walk back and forth on the platform. From time to time, jump and throw a letter. With few hit points left,
+        // do both more often.
         let angry = m.hp <= 3;
         if m.vx == 0 {
             m.vx = -160;
@@ -1519,7 +1537,7 @@ impl Game {
         }
     }
 
-    /// 打倒第 `i` 个敌人：翻过来掉下去，给 `points` 分（0 是不另给）。
+    /// Knocks out enemy `i`: it turns over and falls. Gives `points` (0 gives no score here).
     fn knock(&mut self, i: usize, points: u32) {
         let m = &mut self.mobs[i];
         m.dying = 1;
@@ -1532,7 +1550,7 @@ impl Game {
         self.sfx(Channel::Noise, 600, 60, 40);
     }
 
-    /// 主角碰到了什么。
+    /// Handles the things that the hero touches.
     fn touch_mobs(&mut self) {
         if self.hero.dead.is_some() {
             return;
@@ -1585,7 +1603,7 @@ impl Game {
                     }
                 }
                 Kind::Can if self.mobs[i].vx == 0 => {
-                    // 停着的罐头：碰一下就踢出去，往离主角远的那边滚。
+                    // A can that does not move: a touch kicks it, and it rolls away from the hero.
                     let dir = if hero.0 + hero.2 / 2 < mx + mw / 2 { 1 } else { -1 };
                     let m = &mut self.mobs[i];
                     m.vx = dir * 768;
@@ -1662,7 +1680,7 @@ impl Game {
         if !was_big {
             h.big = true;
             h.y -= 15 * FX;
-            // 头顶有东西：先蹲着。
+            // Something is above the head: crouch first.
             let (hx, hy) = h.px();
             if self.hits(hx, hy, 12, 30) {
                 self.hero.crouch = true;
@@ -1673,10 +1691,10 @@ impl Game {
         self.arpeggio(Channel::Square2, &[523, 659, 784, 1047, 1319, 1568], 3, 40);
     }
 
-    // ---------- 过关 ----------
+    // ---------- Level clear ----------
 
     fn clear_step(&mut self) {
-        // 先走进门（缩没了），再把剩下的时间一格一格换成分。
+        // First go through the door (the hero disappears). Then the time left becomes score, step by step.
         if self.timer < 60 {
             return;
         }
@@ -1708,7 +1726,7 @@ impl Game {
         }
     }
 
-    // ---------- 画 ----------
+    // ---------- Draw ----------
 
     fn set_theme(&mut self) {
         for (i, rgb) in LEVELS[self.level].theme.colors() {
@@ -1762,11 +1780,11 @@ impl Game {
         let cam = self.cam;
         let tick = self.tick;
         let f = &mut self.frame;
-        // 天：三层，上深下浅。
+        // The sky: three layers, dark at the top and light at the bottom.
         f.rect(0, 0, W as i32, 50, SKY);
         f.rect(0, 50, W as i32, 40, SKY2);
         f.rect(0, 90, W as i32, 70, SKY3);
-        // 抖一排点让两层之间不那么硬。
+        // A row of alternate dots makes the edge between two layers softer.
         for x in (0..W as i32).step_by(2) {
             f.set(x, 50, SKY);
             f.set(x + 1, 90, SKY2);
@@ -1775,7 +1793,7 @@ impl Game {
         match theme {
             Theme::Street | Theme::Roof => {
                 if theme == Theme::Roof {
-                    // 落山的太阳。
+                    // The setting sun.
                     for y in -14..=14 {
                         for x in -14..=14 {
                             if x * x + y * y <= 196 {
@@ -1784,7 +1802,7 @@ impl Game {
                         }
                     }
                 } else {
-                    // 云：飘得慢。
+                    // Clouds: they move slowly.
                     for k in 0..4 {
                         let cx = (k * 97 - cam / 4 - (tick / 8) as i32).rem_euclid(W as i32 + 64) - 32;
                         let cy = 18 + (k * 23) % 30;
@@ -1820,7 +1838,7 @@ impl Game {
                 Self::skyline(f, cam / 2, 100, 40, BG_NEAR, Some(BG_LIGHT), hash);
             }
             Theme::Sewer => {
-                // 一排排拱：远处的墙。
+                // Rows of arches: the wall far away.
                 let off = cam / 2;
                 for x in 0..W as i32 {
                     let wx = (x + off).rem_euclid(64);
@@ -1831,7 +1849,7 @@ impl Game {
                 }
             }
             Theme::Tower => {
-                // 墙上的大齿轮慢慢转。
+                // Large gears on the wall turn slowly.
                 for (gx, gy, r) in [(60, 60, 30), (180, 90, 40), (300, 50, 26)] {
                     let cx = (gx - cam / 3).rem_euclid(W as i32 + 120) - 60;
                     let a0 = tick as f32 / 120.0 * if r > 30 { -1.0 } else { 1.0 };
@@ -1850,7 +1868,7 @@ impl Game {
         }
     }
 
-    /// 一排房子的剪影，带亮着的窗。`scroll` 是这一层挪了多少。
+    /// The outline of a row of houses with lit windows. `scroll` is how far this layer has moved.
     fn skyline(f: &mut Frame, scroll: i32, base: i32, tall: i32, c: u8, lit: Option<u8>, hash: impl Fn(i32) -> i32) {
         for x in 0..W as i32 {
             let wx = x + scroll;
@@ -1877,7 +1895,7 @@ impl Game {
         self.draw_background();
         let cam = self.cam;
         let tick = self.tick;
-        // 煤球先画，烟囱压在它上面（看起来是从烟囱里钻出来）。
+        // Draw the soot first and the chimney over it (so the soot seems to come out of the chimney).
         for m in self.mobs.iter().filter(|m| m.kind == Kind::Soot && m.dying == 0) {
             let (x, y) = m.px();
             self.frame.blit(&self.art.soot[(tick / 8 % 2) as usize], x - cam - 1, y - 1, false);
@@ -1940,7 +1958,7 @@ impl Game {
                 Kind::Letter => (a.letter.clone(), 0, 0),
             };
             let spr = if flip_dead { flip_v(&spr) } else { spr };
-            // 道具从箱子里冒出来时，箱子以下的部分不画。
+            // While an item comes out of a box, do not draw the part below the top of the box.
             if m.rise > 0 {
                 let cut = m.home.1 - sy - dy;
                 for yy in 0..spr.h.min(cut) {
@@ -2051,7 +2069,8 @@ impl Game {
         }
     }
 
-    /// 邮局：门两边是墙和窗，门上一块招牌。钟楼里大盗没倒时门关着。
+    /// The post office: walls and windows at the sides of the door, and a sign above it. In the clock tower the door
+    /// stays closed until the mail thief is down.
     fn draw_door(&mut self) {
         let (dx, dy) = (self.door.0 - self.cam, self.door.1);
         if dx < -64 || dx > W as i32 + 64 {
@@ -2059,25 +2078,25 @@ impl Game {
         }
         let locked = self.spawns.iter().any(|s| s.0 == Kind::Boss) || self.mobs.iter().any(|m| m.kind == Kind::Boss);
         let f = &mut self.frame;
-        // 墙：五格宽、四格高。
+        // The wall: five tiles wide, four tiles high.
         f.rect(dx - 32, dy - 48, 80, 64, CREAM);
         f.frame_rect(dx - 32, dy - 48, 80, 64, INK);
         f.rect(dx - 36, dy - 52, 88, 6, RED);
         f.rect(dx - 36, dy - 52, 88, 1, INK);
         f.rect(dx - 36, dy - 47, 88, 1, RED_LO);
-        // 两扇窗。
+        // Two windows.
         for wx in [dx - 24, dx + 24] {
             f.rect(wx, dy - 36, 16, 16, NAVY);
             f.frame_rect(wx, dy - 36, 16, 16, INK);
             f.rect(wx + 7, dy - 36, 2, 16, INK);
             f.rect(wx + 2, dy - 34, 4, 4, BLUE_HI);
         }
-        // 招牌。
+        // The sign.
         let sign = lang().pick("POST", "邮局");
         let w = FONT.width(sign);
         f.rect(dx + 8 - w / 2 - 3, dy - 46, w + 6, 13, GREEN_LO);
         f.text(&FONT, dx + 8 - w / 2, dy - 46, sign, GOLD_HI);
-        // 门。
+        // The door.
         f.rect(dx, dy - 16, 16, 32, if locked { WOOD_LO } else { INK });
         f.frame_rect(dx - 1, dy - 17, 18, 33, WOOD_LO);
         if locked {
@@ -2086,7 +2105,7 @@ impl Game {
         } else {
             f.rect(dx + 2, dy - 12, 12, 2, GOLD);
         }
-        // 门口一个红邮筒。
+        // A red pillar box near the door.
         f.rect(dx + 22, dy + 2, 10, 14, RED);
         f.rect(dx + 21, dy, 12, 3, RED_LO);
         f.rect(dx + 24, dy + 5, 6, 2, INK);
@@ -2099,7 +2118,7 @@ impl Game {
             return (a.die.clone(), -2, -1);
         }
         let big = if h.morph > 0 {
-            // 变的那一下：大小换着画。
+            // During the change: draw the big and the small hero in turn.
             let flip = (h.morph / 4).is_multiple_of(2);
             if h.morph_to_big {
                 flip
@@ -2181,19 +2200,19 @@ impl Game {
         let tick = self.tick;
         let f = &mut self.frame;
         let a = &self.art;
-        // 地面一排。
+        // A row of ground.
         for x in (0..W as i32).step_by(16) {
             f.blit(&a.top, x, 128, false);
             f.blit(&a.fill, x, 144, false);
         }
-        // 标题：大字带阴影。
+        // The title: large text with a shadow.
         let name = lang().pick("GALE COURIER", "疾风邮差");
         let title = FONT.sprite(name, GOLD_HI).scaled(3);
         let shade = FONT.sprite(name, RED_LO).scaled(3);
         let tx = (W as i32 - title.w) / 2;
         f.blit(&shade, tx + 3, 21, false);
         f.blit(&title, tx, 18, false);
-        // 小邮差从左跑到右，后面拖着风的线。
+        // The little courier runs from left to right with wind lines behind him.
         let run = (tick as i32 * 2).rem_euclid(W as i32 + 64) - 32;
         let pose = [1, 2, 3, 2][(tick / 5 % 4) as usize];
         let s = &a.big[pose];
@@ -2227,7 +2246,7 @@ impl Game {
     }
 }
 
-/// 上下翻过来（被打倒的敌人）。
+/// Turns a sprite upside down (for knocked-out enemies).
 fn flip_v(s: &Sprite) -> Sprite {
     let mut px = Vec::with_capacity(s.px.len());
     for y in (0..s.h).rev() {

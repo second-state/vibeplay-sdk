@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""画游戏的封面：96×80 的像素画，放在 examples/<游戏>/assets/cover.png。
+"""Draw the covers of the games: 96×80 pixel art, saved as examples/<game>/assets/cover.png.
 
-封面是专门画的，不是游戏截图：一张图说清这款游戏是什么、是什么气氛。
-像素一个一个用代码画，颜色和精灵照游戏里的，不从网上拿图。
+Each cover is drawn for its purpose. It is not a screenshot: one picture shows what the game is and how it feels.
+The code draws each pixel. The colors and the sprites come from the games, and no pictures come from the web.
 
-    python3 tools/game-covers.py            # 画全部
-    python3 tools/game-covers.py ironcamp   # 只画一款
-    python3 tools/game-covers.py blank      # 模板（vibeplay new 带的）的封面
+    python3 tools/game-covers.py            # draw all of them
+    python3 tools/game-covers.py ironcamp   # draw only one
+    python3 tools/game-covers.py blank      # the cover of the template (the one in vibeplay new)
 
-封面上不写名字：家上封面底下有名字，跟着系统的语言换。
+There is no name on the cover: the home screen shows the name below it, in the system language.
 """
 
 import math
@@ -20,7 +20,7 @@ from PIL import Image
 W, H = 96, 80
 ROOT = Path(__file__).resolve().parent.parent
 
-# 4×4 的有序抖动表：两种颜色过渡时一格一格交错，像那个年代的画法。
+# A 4×4 ordered dither table: two colors mix cell by cell where they meet, in the style of that time.
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
 
@@ -43,7 +43,7 @@ class Canvas:
                 self.set(xx, yy, c)
 
     def gradient(self, y0, y1, colors):
-        """y0 到 y1 一段竖着的渐变，几种颜色之间用抖动过渡。"""
+        """A vertical gradient from y0 to y1, with dithering between the colors."""
         n = len(colors) - 1
         for y in range(y0, y1):
             t = (y - y0) / max(1, y1 - y0 - 1) * n
@@ -67,12 +67,12 @@ class Canvas:
 
 
 def art(rows, keys):
-    """字符画变成精灵：一格一个颜色，不在 keys 里的字符是透明。"""
+    """Turn character art into a sprite: one color for each character. Characters that are not in keys are transparent."""
     return [[keys.get(ch) for ch in r] for r in rows]
 
 
 def rotate(spr):
-    """顺时针转 90 度。"""
+    """Turn 90 degrees clockwise."""
     h, w = len(spr), len(spr[0])
     return [[spr[h - 1 - x][y] for x in range(h)] for y in range(w)]
 
@@ -86,7 +86,7 @@ def scale(spr, k):
 
 
 def side_tank(body, hi, lo, accent, gun="#70707a", gun_hi="#b0b0b8"):
-    """侧面看的坦克，朝右，44×22：履带、负重轮、车身、炮塔、炮管，外面一圈黑边。"""
+    """A tank from the side, facing right, 44×22: tracks, road wheels, hull, turret, gun, with a black outline."""
     w, h = 46, 24
     s = [[None] * w for _ in range(h)]
 
@@ -94,7 +94,7 @@ def side_tank(body, hi, lo, accent, gun="#70707a", gun_hi="#b0b0b8"):
         if 0 <= x < w and 0 <= y < h:
             s[y][x] = col
 
-    # 炮管：从炮塔伸到右边，头上一节粗的。
+    # The gun: from the turret to the right, with a thicker end.
     for x in range(26, 44):
         put(x, 6, gun_hi)
         put(x, 7, gun)
@@ -102,7 +102,7 @@ def side_tank(body, hi, lo, accent, gun="#70707a", gun_hi="#b0b0b8"):
     for y in range(5, 10):
         put(43, y, gun)
         put(42, y, gun_hi if y < 7 else gun)
-    # 炮塔：上面圆角，左上亮，右下暗。
+    # The turret: round corners at the top, light at the top left, dark at the bottom right.
     for y in range(3, 11):
         for x in range(10, 28):
             if (y == 3 and (x < 13 or x > 24)) or (y == 4 and (x < 11 or x > 26)):
@@ -114,10 +114,10 @@ def side_tank(body, hi, lo, accent, gun="#70707a", gun_hi="#b0b0b8"):
                 col = lo
             put(x, y, col)
     for x in range(14, 19):
-        put(x, 2, "#45454c")  # 舱盖
+        put(x, 2, "#45454c")  # hatch
     put(21, 6, "#08080c")
-    put(22, 6, "#08080c")  # 观察窗
-    # 车身：前后斜着。
+    put(22, 6, "#08080c")  # viewport
+    # The hull: sloped at the front and the back.
     for y in range(11, 17):
         for x in range(2 + (16 - y) // 2, 42 - (y - 11)):
             col = body
@@ -128,7 +128,7 @@ def side_tank(body, hi, lo, accent, gun="#70707a", gun_hi="#b0b0b8"):
             if y == 14:
                 col = accent
             put(x, y, col)
-    # 履带和轮子。
+    # The tracks and the wheels.
     for y in range(16, 23):
         for x in range(3, 41):
             if (y in (16, 22)) and (x < 5 or x > 38):
@@ -142,7 +142,7 @@ def side_tank(body, hi, lo, accent, gun="#70707a", gun_hi="#b0b0b8"):
                 if xx * xx + yy * yy <= 5:
                     put(cx + xx, 19 + yy, "#5a5a62")
         put(cx, 19, "#b0b0b8")
-    # 外面一圈黑边。
+    # The black outline.
     edge = [[None] * w for _ in range(h)]
     for y in range(h):
         for x in range(w):
@@ -151,7 +151,7 @@ def side_tank(body, hi, lo, accent, gun="#70707a", gun_hi="#b0b0b8"):
     return [[s[y][x] if s[y][x] is not None else edge[y][x] for x in range(w)] for y in range(h)]
 
 
-# ---------------------------------------------------------------- 铁壳守营
+# ---------------------------------------------------------------- ironcamp
 
 TANK_PLAYER = [
     ".......gg.......",
@@ -221,15 +221,15 @@ TENT = [
 
 def ironcamp():
     c = Canvas()
-    # 黄昏的天：上面深紫，往下到地平线变成橙、金。
+    # The sky at dusk: dark purple at the top, then orange and gold at the horizon.
     c.gradient(0, 46, ["#1c1030", "#3a1a4c", "#7a2c5c", "#c44c4c", "#f08c3c", "#ffc860"])
-    # 太阳：半个，横着切几道（那个年代的海报画法）。
+    # The sun: one half, cut by horizontal lines (as in posters of that time).
     for y in range(28, 46):
         for x in range(54, 90):
             d = math.hypot(x - 72, y - 46)
             if d <= 15 and not (y > 36 and (y - 36) % 3 == 0):
                 c.set(x, y, "#ffe08a" if d < 12 else "#ffb860")
-    # 远山两层。
+    # Two layers of mountains far away.
     for x in range(W):
         h1 = 40 + int(3 * math.sin(x / 7.0) + 2 * math.sin(x / 3.1 + 1))
         for y in range(h1, 50):
@@ -237,9 +237,9 @@ def ironcamp():
         h2 = 44 + int(2 * math.sin(x / 5.0 + 2) + math.sin(x / 2.3))
         for y in range(h2, 50):
             c.set(x, y, "#3a1c3c")
-    # 地面。
+    # The ground.
     c.gradient(50, 80, ["#3a2c22", "#2a2018", "#1a140f"])
-    # 营地：帐篷、旗杆、风里的红旗（在墙后面，左边）。
+    # The camp: a tent, a flagpole, a red flag in the wind (behind the wall, on the left).
     tent = art(TENT, {"c": "#e8d49c", "C": "#a88c58", "k": "#141010"})
     c.blit(tent, 2, 42)
     for y in range(12, 43):
@@ -253,7 +253,7 @@ def ironcamp():
             if y == 2 and 2 < x < 11:
                 col = "#ff7868"
             c.set(10 + x, yy, col)
-    # 矮砖墙横在营地前面，中间被炸开一个口子。
+    # A low brick wall in front of the camp, with a hole blown in the middle.
     brick = art(
         ["hbbmhbbb", "bbbmbbbb", "bddmbddd", "mmmmmmmm", "bbhbbbmh", "bbbbbbmb", "dddbddmd", "mmmmmmmm"],
         {"b": "#a84c24", "h": "#d88048", "d": "#5c2c18", "m": "#5c2c18"},
@@ -275,27 +275,27 @@ def ironcamp():
         if (x, 50) not in gap:
             c.set(x, 50, "#e8a070")
         c.set(x, 64, "#100c08")
-    # 碎砖块。
+    # Pieces of brick.
     for x, y in [(52, 67), (56, 70), (62, 66), (70, 69), (75, 66), (48, 74), (66, 75)]:
         c.rect(x, y, 2, 2, "#a84c24")
         c.set(x, y, "#d88048")
-    # 敌车从口子里冲进来，朝左，正被打中炸开。
+    # An enemy tank comes in through the hole, facing left. A shell hits it and it explodes.
     enemy = flip(side_tank("#8c5cc8", "#c49cf0", "#50307c", "#ffd840"))
     c.blit(enemy, 58, 50)
-    # 我方坦克在前面，朝右开火。
+    # Our tank is in front and fires to the right.
     me = side_tank("#5c9c3c", "#a4d468", "#34602e", "#f09028")
     c.blit(me, 2, 54)
-    # 炮口的火光。
+    # The flash at the gun.
     for dx, dy, col in [(0, 0, "#ffffff"), (1, 0, "#ffffff"), (2, 0, "#ffe060"), (3, 0, "#ff9028"), (1, -1, "#ffe060"), (1, 1, "#ffe060"), (2, -2, "#ff9028"), (2, 2, "#ff9028"), (0, -1, "#ffffff"), (0, 1, "#ffffff")]:
         c.set(47 + dx, 61 + dy, col)
-    # 炮弹拖着光飞过去。
+    # The shell flies with a trail of light.
     for x in range(51, 66):
         t = (x - 51) / 15
         col = "#ff9028" if t < 0.4 else ("#ffe060" if t < 0.85 else "#ffffff")
         c.set(x, 61 - (x - 51) // 6, col)
     boom = art(BOOM, {"w": "#ffffff", "y": "#ffd840", "o": "#f09028", "f": "#ff6c20"})
     c.blit(boom, 64, 48)
-    # 烟：灰色的团往上飘。
+    # Smoke: gray clouds that go up.
     for x, y, r in [(78, 42, 4), (83, 35, 3), (76, 33, 2), (88, 30, 2)]:
         for yy in range(-r, r + 1):
             for xx in range(-r, r + 1):
@@ -304,13 +304,13 @@ def ironcamp():
     return c
 
 
-# ---------------------------------------------------------------- 从游戏的 Rust 源码里读字符画和调色板
+# ---------------------------------------------------------------- read the character art and the palette from the Rust source of a game
 
 import re
 
 
 def rust_consts(path):
-    """读 art.rs 里的字符画常量：名字 → 行的列表；二维的数组是几张的列表。"""
+    """Read the character art constants in art.rs: name → list of rows. A two-dimensional array is a list of pictures."""
     src = (ROOT / path).read_text()
     out = {}
     for m in re.finditer(r"const (\w+): \[[^=]*= ", src):
@@ -339,7 +339,7 @@ def rust_consts(path):
 
 
 def rust_palette(path):
-    """读 art.rs 的调色板：常量名 → 颜色。"""
+    """Read the palette in art.rs: constant name → color."""
     src = (ROOT / path).read_text()
     idx = {m.group(1): int(m.group(2)) for m in re.finditer(r"pub const (\w+): u8 = (\d+);", src)}
     pal = {}
@@ -349,26 +349,26 @@ def rust_palette(path):
 
 
 def keyed(rows, keys, pal):
-    """字符画加上「字符 → 调色板名」，变成精灵。"""
+    """Turn character art and a map of character → palette name into a sprite."""
     return art(rows, {k: pal[v] for k, v in keys.items()})
 
 
-# ---------------------------------------------------------------- 疾风邮差
+# ---------------------------------------------------------------- courier
 
 
 def courier():
     a = rust_consts("examples/courier/src/art.rs")
     _, pal = rust_palette("examples/courier/src/art.rs")
     c = Canvas()
-    # 清晨：上面浅蓝，往下到地平线是暖黄。
+    # Early morning: light blue at the top, warm yellow at the horizon.
     c.gradient(0, 58, ["#5aa4ec", "#7cbcf4", "#a8d4f8", "#f8e0a0", "#ffd080"])
-    # 太阳刚从屋顶后面出来。
+    # The sun comes up from behind the roofs.
     for y in range(30, 58):
         for x in range(0, 40):
             d = math.hypot(x - 18, y - 52)
             if d < 13:
                 c.set(x, y, "#fff4c0" if d < 10 else "#ffe08a")
-    # 远处一排房子：浅色的墙，尖屋顶，有的带烟囱。
+    # A row of houses far away: light walls, pointed roofs, some with a chimney.
     houses = [(-4, 18, 40, "#e8c8a0", "#b85848"), (13, 16, 36, "#d8b0a0", "#8c4c58"), (28, 20, 42, "#f0d8b0", "#c86848"),
               (47, 15, 34, "#d0b8c8", "#7c4c68"), (61, 18, 39, "#e8c8a0", "#b85848"), (78, 20, 36, "#d8b0a0", "#a05040")]
     for hx, hw, top, wall, roof in houses:
@@ -383,7 +383,7 @@ def courier():
             if x in (hx, hx + hw - 1):
                 for y in range(top + 1, 66):
                     c.set(x, y, "#806060")
-        # 窗：两排，亮着暖光。
+        # Windows: two rows, with warm light.
         for wx in range(hx + 3, hx + hw - 4, 6):
             for wy in (top + 5, top + 14):
                 if wy + 4 < 66:
@@ -391,7 +391,7 @@ def courier():
                     c.rect(wx, wy + 4, 3, 1, "#806060")
         if hw >= 18:
             c.rect(mid + 3, top - 10, 3, 7, "#705050")
-    # 人行道。
+    # The sidewalk.
     for y in range(66, 80):
         for x in range(W):
             col = "#b4b4bc"
@@ -402,17 +402,17 @@ def courier():
             elif y > 69:
                 col = "#b88050" if (x // 8 + (y > 74)) % 2 else "#a87040"
             c.set(x, y, col)
-    # 包裹箱：右上，刚被顶过，一张邮票跳出来。
+    # The parcel box: at the top right. Something just hit it from below, and a stamp jumps out.
     mail = keyed(a["T_MAIL"][0], a["TILE_KEYS"], {**pal, "WOOD_HI": pal["WHITE"]})
     c.blit(mail, 70, 8)
     stamp = keyed(a["STAMP"][0], a["STAMP_KEYS"], pal)
     c.blit(stamp, 72, -4 + 4)
-    # 风：几道白线从左边拖过来。
+    # Wind: white lines from the left.
     for y, x0, n in [(22, 0, 26), (30, 4, 22), (38, 0, 30), (46, 6, 18), (54, 2, 24)]:
         for x in range(x0, x0 + n):
             if (x + y) % 9 != 0:
                 c.set(x, y, "#ffffff" if x > x0 + n // 3 else "#d8ecff")
-    # 信从邮包里飞出来。
+    # Letters fly out of the mailbag.
     for x, y in [(12, 16), (6, 34), (20, 48), (2, 24)]:
         c.rect(x, y, 7, 5, "#ffffff")
         c.set(x, y, "#9c9ca8")
@@ -420,11 +420,11 @@ def courier():
         for i in range(4):
             c.set(x + i, y + i // 2, "#9c9ca8")
             c.set(x + 6 - i, y + i // 2, "#9c9ca8")
-    # 小邮差：大个子跳起来那张，放大两倍。
+    # The courier: the jump sprite of the big form, two times larger.
     hk = a["HERO_KEYS"]
     rows = a["HEAD"] + a["BIG_TORSO"] + a["BIG_LEGS"][4]
     hero = keyed(rows, hk, pal)
-    # 黑边，压在花背景上看得清。
+    # A black outline, so that it is clear on a busy background.
     big = scale(hero, 2)
     h, w = len(big), len(big[0])
     for y in range(h):
@@ -432,27 +432,27 @@ def courier():
             if big[y][x] is None and any(0 <= y + dy < h and 0 <= x + dx < w and big[y + dy][x + dx] is not None for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                 c.set(28 + x, 4 + y, "#101018")
     c.blit(big, 28, 4)
-    # 脚下的影子：人在半空。
+    # The shadow below the feet: the courier is in the air.
     for x in range(36, 54):
         c.set(x, 67, "#8c8c98")
     for x in range(39, 51):
         c.set(x, 68, "#8c8c98")
-    # 地上被踩扁的发条兵。
+    # A flat wind-up soldier on the ground.
     flat = keyed(a["WALKER_FLAT"], a["WALKER_KEYS"], pal)
     c.blit(flat, 72, 60)
     return c
 
 
-# ---------------------------------------------------------------- 雷霆突击
+# ---------------------------------------------------------------- thunder
 
 
 def thunder():
     a = rust_consts("examples/thunder/src/art.rs")
     _, pal = rust_palette("examples/thunder/src/art.rs")
     c = Canvas()
-    # 夜里的火光：上面深紫，往下烧成红、橙。
+    # Fire at night: dark purple at the top, then red and orange below.
     c.gradient(0, 64, ["#140c28", "#2c1438", "#5c1c34", "#a8302c", "#e86828", "#ffb040"])
-    # 后面一团大火：圆的，里亮外暗，边上抖开。
+    # A large ball of fire at the back: bright inside, dark outside, with a dithered edge.
     for y in range(0, 70):
         for x in range(W):
             d = math.hypot((x - 50) * 0.9, (y - 40) * 1.1)
@@ -465,11 +465,11 @@ def thunder():
                 c.set(x, y, "#ff9020")
             elif d + n < 34:
                 c.set(x, y, "#d03820")
-    # 飞起来的碎片。
+    # Pieces that fly up.
     for x, y in [(20, 14), (78, 10), (30, 6), (70, 24), (14, 30), (86, 34)]:
         c.rect(x, y, 2, 2, "#ffd840")
         c.set(x + 2, y + 1, "#ff9020")
-    # 林子的黑影：一排棕榈。
+    # The dark shape of the jungle: a row of palm trees.
     for x in range(W):
         h = 52 + int(4 * math.sin(x / 5)) + (x * 7919 % 5)
         for y in range(h, 66):
@@ -484,12 +484,12 @@ def thunder():
                 px_ = top + 1 + int(k * math.cos(math.radians(ang)))
                 py_ = 18 + int(k * math.sin(math.radians(ang))) + k * k // 24
                 c.rect(px_, py_, 2, 2, "#100810")
-    # 地面。
+    # The ground.
     for y in range(66, 80):
         for x in range(W):
             c.set(x, y, "#2c1c18" if (x // 6 + y) % 5 else "#3c2820")
     c.rect(0, 66, W, 1, "#583828")
-    # 两个队员背靠背：雷朝右上打，霆朝左打。放大两倍。
+    # The two soldiers, back to back: Bolt shoots to the upper right, Storm shoots to the left. Two times larger.
     def hero(body, gun):
         rows = ["." * 24 for _ in range(24)]
         def put(at, src):
@@ -514,7 +514,7 @@ def thunder():
             for x in range(w):
                 if spr[y][x] is None and any(0 <= y + dy < h and 0 <= x + dx < w and spr[y + dy][x + dx] is not None for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
                     c.set(ox + x, oy + y, "#000000")
-    # 两道子弹：雷的往右上，霆的往左。
+    # Two lines of bullets: those of Bolt go to the upper right, those of Storm go to the left.
     for i in range(3):
         c.rect(89 + i * 3, 29 - i * 3, 2, 2, "#fff8c0")
     for x in range(0, 8, 4):
@@ -523,7 +523,7 @@ def thunder():
     c.blit(tg, 4, 32)
     outline(lei, 40, 32)
     c.blit(lei, 40, 32)
-    # 枪口的火。
+    # The flash at the guns.
     for x, y in [(84, 34), (2, 48)]:
         c.rect(x, y + 1, 5, 1, "#fff8c0")
         c.rect(x + 2, y - 1, 1, 5, "#fff8c0")
@@ -531,26 +531,26 @@ def thunder():
     return c
 
 
-# ---------------------------------------------------------------- 烈空战机
+# ---------------------------------------------------------------- skyfire
 
 
 def skyfire():
     c = Canvas()
-    # 从上往下看的海：远处深，近处亮，抖动过渡。
+    # The sea from above: dark far away, light near, with dithering between.
     c.gradient(0, 80, ["#0c1030", "#182458", "#1c4c90", "#2860a8"])
-    # 浪花：短短的亮线，越往下越密。
+    # Waves: short bright lines, closer together at the bottom.
     for i in range(40):
         x, y = (i * 37) % W, (i * 53) % 80
         if y > 20 or i % 3 == 0:
             c.rect(x, y, 3, 1, "#4888c8")
-    # 左下一块岸：沙一圈，里面是草。
+    # A coast at the bottom left: a ring of sand with grass inside.
     for y in range(44, 80):
         edge = 20 - (y - 44) // 3 + int(2 * math.sin(y / 3))
         for x in range(0, max(0, 36 - edge)):
             c.set(x, y, "#48a048" if x < 30 - edge else "#e8c880")
     for x, y in [(4, 70), (10, 62), (6, 76), (14, 72)]:
         c.rect(x, y, 2, 2, "#2c7038")
-    # 上面压着一艘大战舰的船头：灰的，两座炮塔。
+    # The bow of a large battleship on top: gray, with two turrets.
     for k in range(18):
         c.rect(22 + k * 2, 18 + k, 52 - k * 4, 1, "#404860")
     c.rect(18, 0, 60, 18, "#404860")
@@ -563,12 +563,12 @@ def skyfire():
     c.rect(43, 2, 10, 13, "#0c0814")
     c.rect(44, 3, 8, 11, "#ff7058")
     c.rect(46, 5, 4, 7, "#fff4a0")
-    # 敌人打下来的粉色子弹。
+    # Pink bullets from the enemies.
     for x, y in [(30, 30), (66, 32), (40, 40), (58, 44), (20, 38), (76, 40)]:
         c.rect(x - 1, y, 3, 1, "#ff48a0")
         c.rect(x, y - 1, 1, 3, "#ff48a0")
         c.set(x, y, "#ffb8e0")
-    # 右边炸开一架小飞机。
+    # A small plane explodes on the right.
     for y in range(20, 40):
         for x in range(70, 96):
             d = math.hypot(x - 82, y - 30) + BAYER[y % 4][x % 4] / 16 * 3
@@ -580,8 +580,8 @@ def skyfire():
                 c.set(x, y, "#ff9420")
             elif d < 10:
                 c.set(x, y, "#d83030")
-    # 主角「烈风」放大两倍，往上打两排子弹。
-    # 字符画和游戏里 art.rs 的 hero 一样，尾焰多一行。
+    # The hero plane, two times larger. It shoots two rows of bullets upward.
+    # The character art is the same as hero in art.rs of the game, with one more row of exhaust flame.
     hero = [
         ".......ww.......",
         "......wbbw......",
@@ -618,17 +618,17 @@ def skyfire():
     return c
 
 
-# ---------------------------------------------------------------- 模板：捡星星
+# ---------------------------------------------------------------- the template: Star Catch
 
 
 def blank():
-    """模板的封面。不写字：vibeplay new 起的游戏换了名字，封面也不会说错。"""
-    # 模板的两张精灵写在 hero()、star() 里，不是常量：照抄过来。
+    """The cover of the template. It has no text, so it stays correct when vibeplay new gives the game another name."""
+    # The two sprites of the template are inside hero() and star(), not in constants, so they are copied here.
     pal = {"r": "#d83848", "s": "#f8b888", "i": "#0c0c14", "g": "#ffd040"}
     hero = ["..rrrr..", ".rrrrrr.", ".ssssss.", ".sisssi.", ".ssssss.", "..rrrr..", ".rr..rr.", ".i....i."]
     star = ["...g...", "..ggg..", "ggggggg", ".ggggg.", ".gg.gg.", "g.....g"]
     c = Canvas()
-    # 夜空：上面深蓝，往下淡一点。
+    # The night sky: dark blue at the top, a little lighter below.
     c.gradient(0, H, ["#0c1030", "#181c40", "#2a2c5c"])
     for x, y in ((9, 7), (31, 17), (60, 5), (83, 14), (20, 32), (74, 34)):
         c.set(x, y, "#f0f0e8")
@@ -649,7 +649,7 @@ def main():
     for n in names:
         out = ROOT / ("templates" if n == "blank" else "examples") / n / "assets" / "cover.png"
         COVERS[n]().save(out)
-        print(f"{out.relative_to(ROOT)}：{W}×{H}")
+        print(f"{out.relative_to(ROOT)}: {W}×{H}")
 
 
 if __name__ == "__main__":

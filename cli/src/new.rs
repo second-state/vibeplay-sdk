@@ -1,5 +1,5 @@
-//! `vibeplay new`：从模板起一个游戏。`vibeplay skill`：给 agent 的说明。
-//! 模板是 templates/blank，编进命令行里：命令行装到哪都能起。
+//! `vibeplay new`: start a game from the template. `vibeplay skill`: the instructions for agents.
+//! The template is templates/blank. It is built into the command line, so it works wherever the command line is installed.
 
 use crate::pick;
 use anyhow::{bail, Context, Result};
@@ -8,12 +8,12 @@ use std::path::{Path, PathBuf};
 const LIB: &str = include_str!("../../templates/blank/src/lib.rs");
 const MANIFEST: &str = include_str!("../../templates/blank/app.toml");
 const COVER: &[u8] = include_bytes!("../../templates/blank/assets/cover.png");
-/// 给 agent 的说明（Skill）。Claude Code、Codex 装成技能，别的 agent 跑 `vibeplay skill` 读。
+/// The instructions for agents (the Skill). Claude Code and Codex install it as a skill. Other agents run `vibeplay skill` to read it.
 pub const SKILL: &str = include_str!("../../skill/SKILL.md");
 
 const REPO: &str = "https://github.com/second-state/vibeplay-sdk";
 
-/// 起一个游戏。`sdk` 是本地的 vibeplay-sdk 目录：改 SDK 的人用，平常从 GitHub 拿。
+/// Start a game. `sdk` is a local vibeplay-sdk directory, for people who change the SDK. Usually the SDK comes from GitHub.
 pub fn create(dir: &Path, title: Option<&str>, sdk: Option<&Path>) -> Result<()> {
     if dir.exists() && std::fs::read_dir(dir)?.next().is_some() {
         bail!(pick(format!("{} 已经有东西了：换一个新目录", dir.display()), format!("{} is not empty. Use a new directory.", dir.display())));
@@ -45,10 +45,10 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 {dep}
 
-# 游戏自己一个工作区：放在别的 Rust 项目里也不串。
+# The game is its own workspace, so it does not mix with another Rust project around it.
 [workspace]
 
-# 编成 wasm 用 release：小、快。
+# The wasm build uses release: small and fast.
 [profile.release]
 opt-level = "z"
 lto = true
@@ -58,16 +58,16 @@ panic = "abort"
 "#
     );
     let manifest = MANIFEST.replace("\"blank\"", &format!("\"{name}\"")).replace("bin/blank.cwasm", &format!("bin/{name}.cwasm"));
-    // 新游戏的名字只有一个（不写就是目录名）。中文名留一行注释，要的时候打开。
+    // A new game has only one name (the default is the directory name). Keep the Chinese name as a comment line, to turn on when needed.
     let manifest: String = manifest
         .lines()
         .map(|l| {
             if l.starts_with("title_zh") {
-                "# title_zh  = \"中文名\"          # 系统是中文时用这个名字\n".to_string()
+                "# title_zh  = \"Chinese name\"          # used when the system language is Chinese\n".to_string()
             } else if l.starts_with("description_zh") {
-                "# description_zh = \"中文的介绍\"\n".to_string()
+                "# description_zh = \"Chinese description\"\n".to_string()
             } else if l.starts_with("description ") {
-                "description    = \"\"   # 集市上的一两句介绍：发到集市前写好\n".to_string()
+                "description    = \"\"   # one or two sentences for the Market: write them before you publish\n".to_string()
             } else if l.starts_with("title ") {
                 format!("title     = \"{}\"\n", title.replace('"', ""))
             } else {
@@ -75,7 +75,7 @@ panic = "abort"
             }
         })
         .collect();
-    // 标题画面上的名字也换成新的：不然第一次 run 看到的是模板的「STAR CATCH」。
+    // Put the new name on the title screen too. If not, the first run shows "STAR CATCH" from the template.
     let shown = format!("{:?}", title.to_uppercase());
     let lib = LIB.replace("\"STAR CATCH\"", &shown).replace("\"捡星星\"", &shown);
     let files: [(&str, &[u8]); 5] = [
@@ -96,7 +96,7 @@ panic = "abort"
     Ok(())
 }
 
-/// 把说明装成 Claude Code 和 Codex 的技能。`to` 给了就只装到那个目录（比如项目里的 .claude/skills）。
+/// Install the instructions as a skill for Claude Code and Codex. If `to` is given, install only into that directory (for example .claude/skills in a project).
 pub fn install_skill(to: Option<&Path>) -> Result<()> {
     let dirs: Vec<PathBuf> = match to {
         Some(d) => vec![d.to_path_buf()],

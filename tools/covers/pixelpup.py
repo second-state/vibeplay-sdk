@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""画《像素小狗》的封面：96×80 的像素画，写到 examples/pixelpup/assets/cover.png。
+"""Draw the cover of pixelpup: 96×80 pixel art, saved as examples/pixelpup/assets/cover.png.
 
     python3 tools/covers/pixelpup.py
 
-照 tools/game-covers.py 的画法：像素一个一个用代码画，颜色和精灵照 app 里的（src/art.rs）。
-封面上不写名字：家上封面底下有名字，跟着系统的语言换。
+The method is the same as in tools/game-covers.py: the code draws each pixel. The colors and the sprites are those of the app (src/art.rs).
+There is no name on the cover: the home screen shows the name below it, in the system language.
 """
 
 from pathlib import Path
@@ -14,10 +14,10 @@ from PIL import Image
 W, H = 96, 80
 ROOT = Path(__file__).resolve().parent.parent.parent
 
-# 4×4 的有序抖动表：两种颜色过渡时一格一格交错。
+# A 4×4 ordered dither table: two colors mix cell by cell where they meet.
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
-# 颜色照 src/art.rs 的 PALETTE。
+# The colors are those of PALETTE in src/art.rs.
 INK = "#1a1424"
 CREAM = "#f6e0b2"
 BROWN = "#a4643c"
@@ -36,7 +36,7 @@ BOWL = "#4878d0"
 KIBBLE = "#8c5030"
 
 DOG = {"k": INK, "c": CREAM, "b": BROWN, "r": RED, "p": PINK, "w": WHITE}
-# 照 art.rs 的 head(true) 和 body(true)。
+# From head(true) and body(true) in art.rs.
 HEAD = [".kkk......", "kbbck.....", "kbccckkk..", "kbcwkcccck", ".kcccccckk", "..kcccpk.."]
 BODY = [
     "..k.......krrrrk..",
@@ -73,7 +73,7 @@ class Canvas:
                 self.set(xx, yy, c)
 
     def gradient(self, x0, y0, w, y1, colors):
-        """一块竖着的渐变，两种颜色之间用抖动过渡。"""
+        """A block with a vertical gradient: two colors with dithering between them."""
         for y in range(y0, y1):
             f = (y - y0) / max(1, y1 - y0 - 1)
             for x in range(x0, x0 + w):
@@ -93,7 +93,7 @@ class Canvas:
 
 
 def art(rows, keys):
-    """字符画变成精灵：一格一个颜色，不在 keys 里的字符是透明。"""
+    """Turn character art into a sprite: one color for each character. Characters that are not in keys are transparent."""
     return [[keys.get(ch) for ch in r] for r in rows]
 
 
@@ -103,24 +103,24 @@ def scale(spr, k):
 
 def cover():
     c = Canvas(WALL)
-    # 墙：竖条纹。
+    # The wall: vertical stripes.
     for x in range(0, W, 12):
         c.rect(x, 0, 6, 58, WALL2)
-    # 窗：蓝天，一朵云。
+    # The window: blue sky and one cloud.
     c.rect(6, 6, 32, 28, FRAME)
     c.gradient(8, 8, 28, 32, [SKY, SKY_LO])
     c.rect(11, 14, 10, 3, WHITE)
     c.rect(14, 12, 5, 2, WHITE)
     c.rect(21, 8, 2, 24, FRAME)
     c.rect(8, 19, 28, 2, FRAME)
-    # 地板。
+    # The floor.
     c.rect(0, 58, W, 22, FLOOR)
     c.rect(0, 57, W, 1, INK)
     for y in (65, 73):
         c.rect(0, y, W, 1, FLOOR2)
     for x, y in ((14, 58), (61, 58), (37, 66), (84, 66), (22, 74), (70, 74)):
         c.rect(x, y, 1, 7, FLOOR2)
-    # 垫子、小狗、饭碗、一颗心。
+    # The mat, the puppy, the food bowl and a heart.
     c.rect(10, 70, 58, 6, CUSHION)
     c.rect(12, 68, 54, 2, CUSHION)
     k = 3
@@ -135,7 +135,7 @@ def cover():
 def main():
     out = ROOT / "examples" / "pixelpup" / "assets" / "cover.png"
     cover().save(out)
-    print(f"{out.relative_to(ROOT)}：{W}×{H}")
+    print(f"{out.relative_to(ROOT)}: {W}×{H}")
 
 
 if __name__ == "__main__":

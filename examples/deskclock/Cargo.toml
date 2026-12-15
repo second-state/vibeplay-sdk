@@ -3,7 +3,7 @@ name = "deskclock"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
-description = "小 app《桌面时钟》：大字时钟，底下一个像素鱼缸"
+description = "The app Desk Clock: a clock with big digits, and a pixel fish tank below it"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

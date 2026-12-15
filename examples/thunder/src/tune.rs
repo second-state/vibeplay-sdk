@@ -1,11 +1,12 @@
-//! 曲子，都是自己写的。旋律在 Square1，和声在 Square2，低音在 Triangle，鼓点在 Noise。
-//! 一小节 8 格。打仗的曲子多用小调，低音一直在跑。
+//! The tunes. We wrote all of them. The melody is on Square1, the harmony on Square2, the bass on Triangle,
+//! and the drums on Noise.
+//! One bar has 8 steps. Most battle tunes use a minor key, and the bass always runs.
 
 use crate::art::Theme;
 use vibeplay::full::{Channel, Song, Track};
 
 fn tr(ch: Channel, vol: u32, s: &str) -> Track {
-    Track::parse(ch, vol, s).expect("曲子写错了")
+    Track::parse(ch, vol, s).expect("The tune has an error")
 }
 
 fn song(fps: u32, looped: bool, lead: &str, harm: &str, bass: &str, drum: &str) -> Song {
@@ -19,10 +20,10 @@ fn song(fps: u32, looped: bool, lead: &str, harm: &str, bass: &str, drum: &str) 
     Song::new(fps, looped, t)
 }
 
-/// 这一关的曲子。
+/// The tune of this stage.
 pub fn level(theme: Theme) -> Song {
     match theme {
-        // 丛林：小调，往前冲，低音八分音符一直跑。
+        // Jungle: a minor key that pushes forward, with a bass that runs in eighth notes all the time.
         Theme::Jungle => song(
             7,
             true,
@@ -35,7 +36,7 @@ pub fn level(theme: Theme) -> Song {
             "C9 r C8 C9 C9 r C8 r C9 r C8 C9 C9 r C8 C8 C9 r C8 C9 C9 r C8 r C9 r C8 C9 C8 C8 C8 C8 \
              C9 r C8 C9 C9 r C8 r C9 r C8 C9 C9 r C8 C8 C9 r C8 C9 C9 r C8 r C9 C8 C9 C8 C8 C8 C8 r",
         ),
-        // 瀑布：往上爬，旋律一级一级往上走。
+        // Waterfall: you climb, so the melody goes up step by step.
         Theme::Falls => song(
             7,
             true,
@@ -48,7 +49,7 @@ pub fn level(theme: Theme) -> Song {
             "C8 r C9 r C8 C8 C9 r C8 r C9 r C8 C8 C9 r C8 r C9 r C8 C8 C9 r C8 r C9 r C8 C9 C9 C9 \
              C8 r C9 r C8 C8 C9 r C8 r C9 r C8 C8 C9 r C8 r C9 r C8 C8 C9 r C8 C8 C9 C9 C8 C8 C8 r",
         ),
-        // 雪原：冷，慢一点，长音多。
+        // Snowfield: cold, a little slower, with many long notes.
         Theme::Snow => song(
             8,
             true,
@@ -61,7 +62,7 @@ pub fn level(theme: Theme) -> Song {
             "C8 r r r C9 r r C8 C8 r r r C9 r r r C8 r r r C9 r r C8 C8 r r r C9 r C9 r \
              C8 r r r C9 r r C8 C8 r r r C9 r r r C8 r r r C9 r r C8 C8 r C8 r C9 C9 C9 r",
         ),
-        // 要塞：低音像机器一样敲，旋律短促。
+        // Fortress: the bass hits like a machine, and the melody is short and sharp.
         Theme::Fort => song(
             6,
             true,
@@ -76,7 +77,7 @@ pub fn level(theme: Theme) -> Song {
     }
 }
 
-/// 打大怪的时候：快，半音往上挤。
+/// The boss fight: fast, and the semitones push up.
 pub fn boss() -> Song {
     song(
         5,
@@ -88,12 +89,12 @@ pub fn boss() -> Song {
     )
 }
 
-/// 一关开头：短的号声。
+/// The start of a stage: a short bugle call.
 pub fn intro() -> Song {
     song(6, false, "G4 C5 E5 G5:3 E5 G5:6 r:2", "", "C3:3 G2:3 C3:6 r:2", "C9 C9 C9 C8:3 C9 C8:6")
 }
 
-/// 打完大怪。
+/// After you beat a boss.
 pub fn clear() -> Song {
     song(6, false, "C5 E5 G5 C6:2 B5 C6:2 D6 E6:6 r:4", "G4 C5 E5 G5:2 G5 G5:2 B5 C6:6 r:4", "C3:2 G3:2 C3:2 G2:2 C3:6 r:4", "")
 }
@@ -102,7 +103,7 @@ pub fn game_over() -> Song {
     song(9, false, "E5:2 D5:2 C5:2 B4:4 A4:2 G#4:2 A4:8", "", "A2:4 E2:4 F2:4 E2:2 A1:6", "")
 }
 
-/// 四关都打下来了。
+/// After you clear all four stages.
 pub fn ending() -> Song {
     song(
         7,
@@ -114,7 +115,7 @@ pub fn ending() -> Song {
     )
 }
 
-/// 标题。
+/// The title screen.
 pub fn title() -> Song {
     song(
         7,

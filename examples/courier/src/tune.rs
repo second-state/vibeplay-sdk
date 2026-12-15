@@ -1,11 +1,13 @@
-//! 曲子，都是自己写的。旋律在 Square1，和声（反拍）在 Square2，低音在 Triangle，鼓点在 Noise。
-//! 一小节 8 格（屋顶那首 12 格，三拍子的感觉）。时间不多了，一格少一帧，听起来快一点。
+//! The songs, all our own work. The melody is on Square1, the harmony (off-beat) on Square2, the bass on Triangle
+//! and the drums on Noise.
+//! A bar has 8 steps (the Rooftops song has 12, so it feels like three beats). When there is little time left, each
+//! step is two frames shorter (one frame in the boss song), so the song sounds a little faster.
 
 use crate::art::Theme;
 use vibeplay::full::{Channel, Song, Track};
 
 fn tr(ch: Channel, vol: u32, s: &str) -> Track {
-    Track::parse(ch, vol, s).expect("曲子写错了")
+    Track::parse(ch, vol, s).expect("the song text has an error")
 }
 
 fn song(fps: u32, looped: bool, lead: &str, harm: &str, bass: &str, drum: &str) -> Song {
@@ -19,11 +21,11 @@ fn song(fps: u32, looped: bool, lead: &str, harm: &str, bass: &str, drum: &str) 
     Song::new(fps, looped, t)
 }
 
-/// 这一关的曲子。
+/// The song of this level.
 pub fn level(theme: Theme, hurry: bool) -> Song {
     let f = |n: u32| if hurry { n - 2 } else { n };
     match theme {
-        // 早班的街道：大调，蹦蹦跳跳。
+        // The street in the morning: a major key with a bouncy melody.
         Theme::Street => song(
             f(8),
             true,
@@ -36,7 +38,7 @@ pub fn level(theme: Theme, hurry: bool) -> Song {
             "C9 r C8 r C9 r C8 r C9 r C8 r C9 r C8 r C9 r C8 r C9 r C8 r C9 r C8 r C9 C9 C8 r \
              C9 r C8 r C9 r C8 r C9 r C8 r C9 r C8 r C9 r C8 r C9 r C8 r C9 r C8 r C8 C8 C8 r",
         ),
-        // 下水道：小调，一步一步摸着走。
+        // The sewers: a minor key with slow, careful steps.
         Theme::Sewer => song(
             f(9),
             true,
@@ -45,7 +47,7 @@ pub fn level(theme: Theme, hurry: bool) -> Song {
             "A2 r A2 r A2 r E2 r G2 r G2 r G2 r D2 r F2 r F2 r F2 r C3 r E2 r E2 r E2:2 r:2",
             "C8 r r r C9 r r r C8 r r r C9 r r r C8 r r r C9 r r r C8 r C8 r C9 r r r",
         ),
-        // 傍晚的屋顶：三拍子，晃晃悠悠。
+        // Rooftops at dusk: three beats that sway.
         Theme::Roof => song(
             f(7),
             true,
@@ -58,7 +60,7 @@ pub fn level(theme: Theme, hurry: bool) -> Song {
             "C8 r r C9 r r C8 r r C9 r r C8 r r C9 r r C8 r r C9 r r C8 r r C9 r r C8 r r C9 r r C8 r r C9 r r C8 r C8 C9 r r \
              C8 r r C9 r r C8 r r C9 r r C8 r r C9 r r C8 r r C9 r r C8 r r C9 r r C8 r r C9 r r C8 r r C9 r r C8 C8 C8 C8 r r",
         ),
-        // 夜里的港口、屋顶：小调，有点紧张。
+        // The harbor and the rooftops at night: a minor key, a little tense.
         Theme::Harbor | Theme::NightRoof => song(
             f(8),
             true,
@@ -71,7 +73,7 @@ pub fn level(theme: Theme, hurry: bool) -> Song {
             "C9 r C8 C9 r C9 C8 r C9 r C8 C9 r C9 C8 r C9 r C8 C9 r C9 C8 r C9 r C8 C9 C8 C8 C8 r \
              C9 r C8 C9 r C9 C8 r C9 r C8 C9 r C9 C8 r C9 r C8 C9 r C9 C8 r C9 r C8 C9 C8 C8 C8 r",
         ),
-        // 钟楼：低音一直走，像齿轮在转。
+        // The clock tower: the bass never stops, like gears that turn.
         Theme::Tower => song(
             f(8),
             true,
@@ -83,7 +85,7 @@ pub fn level(theme: Theme, hurry: bool) -> Song {
     }
 }
 
-/// 和邮件大盗打的时候。
+/// For the fight with the mail thief.
 pub fn boss(hurry: bool) -> Song {
     song(
         if hurry { 4 } else { 5 },
@@ -95,7 +97,7 @@ pub fn boss(hurry: bool) -> Song {
     )
 }
 
-/// 拿了金邮票：快，一路往上爬。
+/// The hero has the gold stamp: fast, and it goes up all the time.
 pub fn star() -> Song {
     song(
         5,
@@ -107,12 +109,12 @@ pub fn star() -> Song {
     )
 }
 
-/// 倒下：一路往下滑。
+/// The hero dies: it goes down all the time.
 pub fn death() -> Song {
     song(7, false, "r:4 E5 D#5 D5 C#5 C5:2 r G4 C4:6", "", "r:4 C3:4 G2:4 C2:6", "")
 }
 
-/// 进了邮局的门。
+/// The hero goes through the post office door.
 pub fn clear() -> Song {
     song(6, false, "C5 E5 G5 C6:2 G5 C6:2 E6:6 r:4", "", "C3:2 G3:2 C4:2 E3:2 G3:2 C3:6 r:4", "")
 }
@@ -121,7 +123,7 @@ pub fn game_over() -> Song {
     song(9, false, "A4:2 G4:2 F4:2 E4:4 D4:2 E4:2 C4:8", "", "F2:4 C3:4 G2:4 C2:8", "")
 }
 
-/// 六关都送到了。
+/// All six levels are done.
 pub fn ending() -> Song {
     song(
         7,

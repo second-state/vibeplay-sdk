@@ -1,8 +1,9 @@
-//! 游戏《烈空战机》：竖版的飞机射击。开「烈风」往上飞，四关，每关最后一个大怪。
+//! The game Skyfire: a vertical shooter. Fly Blaze up through four stages. Each stage ends with a boss.
 //!
-//! A 开火（按住连发），B 放炸弹（清掉一屏子弹，炸一屏敌人）。打运输机掉 P（火力加一级）和 B（多一颗炸弹）。
-//! 挨一下就掉一条命，掉一级火力。没命了能接着打三次。过一关存一关，最高分也存着。
-//! 位置都用 1/16 像素的整数，随机数自己写：同样的按键每次跑出来一样。
+//! A fires (hold it for rapid fire). B drops a bomb (it clears all bullets and hits all enemies on the screen).
+//! Shoot down carriers to get P (one more firepower level) and B (one more bomb). One hit costs one life and one
+//! firepower level. You can continue three times. The game saves each cleared stage and the high score. Positions are
+//! integers in 1/16 pixel, and the random numbers are our own: the same key presses always give the same run.
 
 mod art;
 mod stages;
@@ -16,25 +17,25 @@ use std::sync::Mutex;
 use vibeplay::full::{key, lang, tone_wav, Camera, Channel, Frame, Keys, Music, Sprite, TileMap, H, W};
 use vibeplay::FONT;
 
-/// 1 像素是 16 个单位。
+/// 1 pixel is 16 units.
 const S: i32 = 16;
-/// 地图每帧往上卷多少（1/16 像素）：半个像素。
+/// How far the map scrolls in each frame (1/16 pixel): half a pixel.
 const SCROLL: i32 = 8;
-/// 卷到顶要卷多少像素。
+/// How many pixels the map scrolls to reach the top.
 const TOP: i32 = stages::ROWS * 16 - H as i32;
 const SAVE: &str = "progress";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     Title,
-    /// 关头的字：「第一关 海岸线」。
+    /// The text at the start of a stage, for example "STAGE 1 Coastline".
     Intro,
     Play,
-    /// 大怪炸了，算分。
+    /// The boss exploded. Count the points.
     Clear,
-    /// 没命了：问接不接着打。
+    /// No lives left: ask the player to continue or not.
     Over,
-    /// 四关打完。
+    /// All four stages are complete.
     Ending,
 }
 
@@ -64,7 +65,7 @@ pub struct Enemy {
     pub hp: i32,
     t: u32,
     flash: u8,
-    /// 打下来掉的东西：0 是 P，1 是 B，2 是星。
+    /// The item that this enemy drops: 0 is P, 1 is B, 2 is a star.
     drop: Option<u8>,
 }
 
@@ -76,7 +77,7 @@ pub struct Item {
     t: u32,
 }
 
-/// 一团火：画面上的像素，`r` 是最大的半径。
+/// One fireball: the position is in screen pixels, and `r` is the largest radius.
 #[derive(Clone, Copy, Debug)]
 struct Boom {
     x: i32,
@@ -85,7 +86,7 @@ struct Boom {
     t: u32,
 }
 
-/// 大怪的一块：炮或者芯。芯要等别的块都打掉才打得动。
+/// One part of a boss: a gun or the core. Shots hurt the core only after all other parts are destroyed.
 #[derive(Clone, Copy, Debug)]
 pub struct Part {
     dx: i32,
@@ -99,14 +100,14 @@ pub struct Part {
 
 #[derive(Clone, Debug)]
 pub struct Boss {
-    /// 左上角，像素。
+    /// The top left corner, in pixels.
     pub x: i32,
     pub y: i32,
     w: i32,
     h: i32,
     t: u32,
     pub parts: Vec<Part>,
-    /// 炸着的帧数，0 是还活着。
+    /// How many frames the boss has been exploding. 0 means that it is alive.
     pub dying: u32,
     spin: f32,
 }
@@ -126,21 +127,21 @@ pub struct Game {
     music: Music,
     pub mode: Mode,
     pub stage: usize,
-    /// 打开了几关（1..=4）。
+    /// How many stages are open (1..=4).
     pub unlocked: usize,
     pub hi: u32,
     pub score: u32,
     pub lives: i32,
     pub bombs: i32,
-    /// 火力 1..=4。
+    /// Firepower, 1..=4.
     pub power: i32,
     pub continues: i32,
-    /// 主角左上角，1/16 像素。
+    /// The top left corner of the player, in 1/16 pixel.
     pub x: i32,
     pub y: i32,
-    /// 无敌还剩几帧（刚出来、放炸弹）。
+    /// How many frames of invulnerability are left (after a respawn or a bomb).
     pub invuln: u32,
-    /// 炸了以后还要等几帧再出来。0 是活着。
+    /// How many frames to wait after the player explodes, before the respawn. 0 means alive.
     pub dead: u32,
     shots: Vec<Shot>,
     pub bullets: Vec<Bullet>,
@@ -148,24 +149,24 @@ pub struct Game {
     pub items: Vec<Item>,
     booms: Vec<Boom>,
     pub boss: Option<Boss>,
-    /// 卷过多少，1/16 像素。
+    /// How far the map has scrolled, in 1/16 pixel.
     pub scroll: i32,
     waves: Vec<Wave>,
     next_wave: usize,
-    /// 等着出场的：还差几帧、哪种、横坐标。
+    /// The enemies that wait to enter: frames left, kind, and x position.
     queue: Vec<(u32, Kind, i32)>,
     map: TileMap,
     tiles: Vec<Sprite>,
-    /// 模式里过了几帧。
+    /// How many frames this mode has run.
     pub t: u32,
     seed: u32,
-    /// 炸弹还要炸几帧。
+    /// How many frames the bomb still explodes.
     pub bomb_t: u32,
     pub paused: bool,
-    /// 下一条命在多少分。
+    /// The score that gives the next extra life.
     extend: u32,
     fire_t: u32,
-    /// 运输机掉的东西轮着来。
+    /// Counts the drops, so that the carriers rotate through the items.
     drops: u32,
     pick: usize,
     sprites: Sprites,
@@ -246,7 +247,7 @@ impl Default for Game {
     }
 }
 
-/// 存档：「打开了几关,最高分」。
+/// The save data: "open stages,high score".
 fn load() -> (usize, u32) {
     let s = vibeplay::load(SAVE).and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
     let mut it = s.split(',');
@@ -255,7 +256,7 @@ fn load() -> (usize, u32) {
     (u, hi)
 }
 
-/// 一段炸开的声音：噪声，越来越小。16 位 PCM，11025 Hz。
+/// An explosion sound: noise that fades out. 16-bit PCM, 11025 Hz.
 fn boom_wav() -> Vec<u8> {
     let rate = 11025u32;
     let n = rate as usize * 6 / 10;
@@ -266,7 +267,7 @@ fn boom_wav() -> Vec<u8> {
         s ^= s >> 17;
         s ^= s << 5;
         let white = (s % 2000) as f32 / 1000.0 - 1.0;
-        // 低通：上一点和这一点平均，声音闷一点、像爆炸。
+        // Low-pass: mix the previous sample with this one. The sound becomes duller, like an explosion.
         last = last * 0.7 + white * 0.3;
         let fall = 1.0 - i as f32 / n as f32;
         let v = (last * fall * fall * 30000.0) as i16;
@@ -289,7 +290,7 @@ fn boom_wav() -> Vec<u8> {
     w
 }
 
-/// 每种敌人的大小（像素）、血、分。
+/// The size of each enemy type in pixels. `worth` below gives its health and points.
 fn size(k: Kind) -> (i32, i32) {
     match k {
         Kind::Dart => (10, 8),
@@ -322,7 +323,7 @@ impl Game {
         ((self.seed >> 16) % n.max(1)) as i32
     }
 
-    /// 主角中间那一点（像素）。挨打只看这一小块。
+    /// The center point of the player (pixels). Only this small area can be hit.
     pub fn center(&self) -> (i32, i32) {
         (self.x / S + 8, self.y / S + 8)
     }
@@ -331,7 +332,7 @@ impl Game {
         vibeplay::save(SAVE, format!("{},{}", self.unlocked, self.hi).as_bytes());
     }
 
-    /// 开一局：从第 `stage` 关打起。
+    /// Starts a game at stage `stage`.
     pub fn start(&mut self, stage: usize) {
         self.score = 0;
         self.lives = 3;
@@ -342,12 +343,12 @@ impl Game {
         self.enter(stage);
     }
 
-    /// 进一关：地图、脚本从头来，主角从下面飞上来。
+    /// Enters a stage: the map and the script start again, and the player flies in from the bottom.
     pub fn enter(&mut self, stage: usize) {
         self.stage = stage;
         self.map = stages::map(stage);
         self.tiles = tiles(stage);
-        self.waves = stages::parse(STAGES[stage].script).expect("关卡脚本写错了");
+        self.waves = stages::parse(STAGES[stage].script).expect("the stage script is wrong");
         self.next_wave = 0;
         self.queue.clear();
         self.scroll = 0;
@@ -377,14 +378,14 @@ impl Game {
         self.hi = self.hi.max(self.score);
     }
 
-    /// 走一帧。
+    /// Runs one frame.
     pub fn step(&mut self) {
         self.t += 1;
         match self.mode {
             Mode::Title => self.step_title(),
             Mode::Intro => {
                 self.scroll_map();
-                // 从下面飞到 120 那一行。
+                // Fly from the bottom up to row 120.
                 if self.y > 120 * S {
                     self.y -= S;
                 }
@@ -412,7 +413,7 @@ impl Game {
                     self.save();
                 }
                 if self.t > 60 && self.y > -24 * S {
-                    // 飞出画面上面。
+                    // Fly out of the top of the screen.
                     self.y -= 3 * S;
                 }
                 if self.t >= 260 {
@@ -487,7 +488,7 @@ impl Game {
         let before = self.scroll;
         self.scroll_map();
         let moved = self.scroll - before;
-        // 地面上的东西跟着地图往下走。
+        // Things on the ground move down with the map.
         for e in self.enemies.iter_mut().filter(|e| e.kind == Kind::Turret) {
             e.y += moved;
         }
@@ -501,7 +502,7 @@ impl Game {
         self.hits();
     }
 
-    /// 照脚本出敌人。卷到顶出大怪。
+    /// Adds enemies from the script. Adds the boss when the map reaches the top.
     fn spawn(&mut self) {
         let px = self.scroll / S;
         while let Some(w) = self.waves.get(self.next_wave).copied() {
@@ -553,7 +554,7 @@ impl Game {
             }
             Kind::Turret => {
                 e.y = -h * S;
-                // 每三个地面炮台掉一颗星。
+                // About every third turret drops a star (carriers also add to `drops`).
                 self.drops += 1;
                 if self.drops.is_multiple_of(3) {
                     e.drop = Some(2);
@@ -582,12 +583,12 @@ impl Game {
         let k = &self.keys;
         let dx = k.held(key::RIGHT) as i32 - k.held(key::LEFT) as i32;
         let dy = k.held(key::DOWN) as i32 - k.held(key::UP) as i32;
-        // 斜着走不更快。
+        // Diagonal movement is not faster.
         let sp = if dx != 0 && dy != 0 { 23 } else { 32 };
         self.x = (self.x + dx * sp).clamp(-4 * S, (W as i32 - 12) * S);
         self.y = (self.y + dy * sp).clamp(12 * S, (H as i32 - 16) * S);
         self.invuln = self.invuln.saturating_sub(1);
-        // 按住 A 连发，五帧一排。
+        // Hold A for rapid fire: one volley every five frames.
         self.fire_t = self.fire_t.saturating_sub(1);
         if self.keys.held(key::A) && self.fire_t == 0 {
             self.fire();
@@ -624,7 +625,7 @@ impl Game {
         }
     }
 
-    /// 炸了以后再出来：从下面中间，无敌一会儿。
+    /// Respawns the player after an explosion: bottom center, invulnerable for a short time.
     fn respawn(&mut self) {
         self.x = (W as i32 / 2 - 8) * S;
         self.y = 130 * S;
@@ -633,7 +634,7 @@ impl Game {
         self.bullets.clear();
     }
 
-    /// 子弹、东西、火团往前走。
+    /// Moves the bullets, the items, and the fireballs.
     fn move_things(&mut self) {
         for s in &mut self.shots {
             s.x += s.vx;
@@ -661,7 +662,7 @@ impl Game {
         self.booms.retain(|b| b.t < 24);
     }
 
-    /// 从一点朝主角打一颗子弹。
+    /// Makes a bullet from a point toward the player.
     fn aimed(&self, x: i32, y: i32, speed: i32) -> Bullet {
         let (cx, cy) = self.center();
         let (dx, dy) = ((cx * S - x) as f32, (cy * S - y) as f32);
@@ -669,7 +670,7 @@ impl Game {
         Bullet { x, y, vx: (dx / len * speed as f32) as i32, vy: (dy / len * speed as f32) as i32 }
     }
 
-    /// 朝一个角度打（弧度，0 朝右，往下是正）。
+    /// Makes a bullet at an angle (radians, 0 is right, positive is down).
     fn angled(x: i32, y: i32, a: f32, speed: i32) -> Bullet {
         Bullet { x, y, vx: (a.cos() * speed as f32) as i32, vy: (a.sin() * speed as f32) as i32 }
     }
@@ -690,13 +691,13 @@ impl Game {
             let (mx, my) = (e.x + w * S / 2, e.y + h * S);
             match e.kind {
                 Kind::Dart => {
-                    // 左右晃着往下。
+                    // Sway left and right on the way down.
                     e.vx = ((e.t as f32 / 10.0).sin() * 12.0) as i32;
                 }
                 Kind::SwoopL | Kind::SwoopR => {
                     let side = if e.kind == Kind::SwoopL { 1 } else { -1 };
                     if e.y > 50 * S {
-                        // 拐弯，往主角那边兜一圈再往上走。
+                        // Turn: curve toward the player's side, then go back up.
                         e.vx = (e.vx + side * 2).clamp(-40, 40);
                         e.vy -= 1;
                     }
@@ -752,11 +753,11 @@ impl Game {
         for (x, y) in bursts {
             self.burst(x, y, 8, sp - 6);
         }
-        // 出了画面的不要了（往上走的俯冲机、到底的）。
+        // Remove the enemies that left the screen (swoop planes that went up, and those that passed the bottom).
         self.enemies.retain(|e| e.hp > 0 && e.y < (H as i32 + 24) * S && e.y > -60 * S && e.x > -48 * S && e.x < (W as i32 + 48) * S);
     }
 
-    /// 一圈子弹。
+    /// A ring of bullets.
     fn burst(&mut self, x: i32, y: i32, n: u32, sp: i32) {
         for k in 0..n {
             let a = k as f32 * std::f32::consts::TAU / n as f32;
@@ -765,7 +766,7 @@ impl Game {
         self.booms.push(Boom { x: x / S, y: y / S, r: 8, t: 0 });
     }
 
-    /// 敌人被打掉：火团、分、掉东西。
+    /// An enemy is destroyed: fireball, points, and the item.
     fn kill(&mut self, i: usize) {
         let e = self.enemies[i].clone();
         let (w, h) = size(e.kind);
@@ -820,8 +821,8 @@ impl Game {
             self.boss = Some(b);
             return;
         }
-        // 先从上面开进来。
-        // 停在分数那一行下面。
+        // First move in from the top.
+        // Stop below the score line.
         let settle = 24;
         if b.y < settle {
             b.y += 1;
@@ -832,7 +833,7 @@ impl Game {
         match stage {
             0 => b.x = (W as i32 - b.w) / 2 + ((t / 90.0).sin() * 40.0) as i32,
             1 => {
-                // 沙蝎朝主角那边挪。
+                // The Sand Scorpion moves toward the player.
                 let mid = b.x + b.w / 2;
                 b.x += (cx - mid).signum() * if b.t % 2 == 0 { 1 } else { 0 };
                 b.x = b.x.clamp(-8, W as i32 - b.w + 8);
@@ -921,9 +922,9 @@ impl Game {
         self.boss = Some(b);
     }
 
-    /// 打中、挨打、捡东西。
+    /// Shots that hit enemies, hits on the player, and item pickup.
     fn hits(&mut self) {
-        // 主角的子弹打敌人。
+        // The player's shots hit enemies.
         let mut i = 0;
         while i < self.shots.len() {
             let s = self.shots[i];
@@ -954,7 +955,7 @@ impl Game {
                 i += 1;
             }
         }
-        // 炸弹：一屏敌人一起挨。
+        // The bomb hits all enemies on the screen.
         if self.bomb_t > 0 && self.bomb_t.is_multiple_of(4) {
             for j in 0..self.enemies.len() {
                 if self.enemies[j].hp > 0 && self.enemies[j].y > -8 * S {
@@ -972,7 +973,7 @@ impl Game {
             return;
         }
         let (cx, cy) = self.center();
-        // 捡东西：比挨打的那一小块大。
+        // Item pickup: this area is larger than the area that can be hit.
         let me = (cx - 7, cy - 7, 14, 14);
         let mut got = Vec::new();
         self.items.retain(|it| {
@@ -1005,7 +1006,7 @@ impl Game {
         }
     }
 
-    /// 打大怪：打中一块就算用掉这颗子弹。芯没露出来时打不动，子弹也用掉。
+    /// Hits the boss: each part that is hit uses up the shot. A closed core also does, but it takes no damage.
     fn hit_boss(&mut self, r: (i32, i32, i32, i32), dmg: i32) -> bool {
         let Some(b) = self.boss.as_mut() else { return false };
         if b.dying > 0 || b.y < 0 {
@@ -1059,7 +1060,7 @@ impl Game {
         self.shots.clear();
     }
 
-    // ---------- 画 ----------
+    // ---------- Drawing ----------
 
     pub fn draw(&mut self) {
         match self.mode {
@@ -1083,7 +1084,7 @@ impl Game {
         let f = &mut self.frame;
         f.clear(base);
         if self.stage == 2 {
-            // 夜里：星星比云卷得慢。
+            // At night, the stars scroll more slowly than the clouds.
             for i in 0..40u32 {
                 let x = (i.wrapping_mul(97) % W as u32) as i32;
                 let y = ((i.wrapping_mul(53) as i32 + self.scroll / S / 3) % H as i32 + H as i32) % H as i32;
@@ -1091,12 +1092,12 @@ impl Game {
             }
         }
         self.map.draw(f, &self.tiles, &cam);
-        // 地面炮台在下面，飞的在上面。
+        // Ground turrets are below, and flying enemies are above.
         for e in self.enemies.iter().filter(|e| e.kind == Kind::Turret) {
             let (x, y) = (e.x / S, e.y / S);
             let s = if e.flash > 0 { self.sprites.turret.recolor(&[(STEEL, FLASH), (STEEL_LO, FLASH)]) } else { self.sprites.turret.clone() };
             f.blit(&s, x, y, false);
-            // 炮管朝着主角。
+            // The barrel points at the player.
             let (cx, cy) = (self.x / S + 8, self.y / S + 8);
             let (dx, dy) = ((cx - x - 7) as f32, (cy - y - 7) as f32);
             let len = (dx * dx + dy * dy).sqrt().max(1.0);
@@ -1152,7 +1153,7 @@ impl Game {
             draw_boom(f, b);
         }
         if self.bomb_t > 0 {
-            // 炸弹：一圈白光从主角那里散开。
+            // The bomb: a ring of white light spreads from the player.
             let r = (70 - self.bomb_t as i32) * 4;
             let (cx, cy) = (self.x / S + 8, self.y / S + 8);
             ring(f, cx, cy, r, if self.bomb_t % 4 < 2 { WHITE } else { YELLOW_HI });
@@ -1172,7 +1173,7 @@ impl Game {
             f.blit(&self.sprites.items[1], x, 2, false);
             f.text(&FONT, x + 2, 1, "B", WHITE);
         }
-        // 火力：四格。
+        // Firepower: four cells.
         for i in 0..4 {
             f.rect(W as i32 - 46 + i * 11, 15, 9, 3, if i < self.power { ORANGE } else { INK });
         }
@@ -1181,14 +1182,14 @@ impl Game {
                 let total: i32 = b.parts.iter().map(|p| p.hp.max(0)).sum();
                 let full = boss_hp(self.stage);
                 let w = 120 * total / full.max(1);
-                // 大怪的血放在最下面，不挡大怪。
+                // The boss health bar is at the very bottom, so that it does not cover the boss.
                 f.rect(59, H as i32 - 7, 122, 5, INK);
                 f.rect(60, H as i32 - 6, w, 3, if b.open() { RED_HI } else { RED });
             }
         }
     }
 
-    /// 画面中间的字：关头、暂停、过关、接着打。
+    /// The text in the middle of the screen: stage start, pause, stage clear, continue.
     fn draw_banner(&mut self) {
         let stage = self.stage;
         let f = &mut self.frame;
@@ -1240,7 +1241,7 @@ impl Game {
     fn draw_title(&mut self) {
         let f = &mut self.frame;
         f.clear(NAVY);
-        // 底下一片云，往下飘。
+        // Small cloud dots in the background drift down.
         for i in 0..60u32 {
             let x = (i.wrapping_mul(71) % W as u32) as i32;
             let y = ((i.wrapping_mul(37) + self.t / 2) % H as u32) as i32;
@@ -1313,7 +1314,7 @@ fn ring(f: &mut Frame, cx: i32, cy: i32, r: i32, c: u8) {
     }
 }
 
-/// 一团火：先白，再黄、橙，最后一圈红慢慢散。
+/// One fireball: white first, then yellow and orange. At the end, a red ring slowly fades.
 fn draw_boom(f: &mut Frame, b: &Boom) {
     let t = b.t as i32;
     let r = (b.r * (t + 4) / 12).min(b.r);
@@ -1342,17 +1343,17 @@ fn boss_hp(stage: usize) -> i32 {
     make_boss(stage).parts.iter().map(|p| p.hp).sum()
 }
 
-/// 每关的大怪：多大，几块，芯在哪。
+/// The boss of each stage: its size, its parts, and the position of its core.
 pub fn make_boss(stage: usize) -> Boss {
     let part = |dx, dy, w, h, hp, core| Part { dx, dy, w, h, hp, core, flash: 0 };
     let (w, h, parts) = match stage {
-        // 铁鲸：一艘大战舰，两座炮塔，中间舰桥是芯。
+        // Iron Whale: a large battleship with two gun turrets. The bridge in the middle is the core.
         0 => (120, 52, vec![part(16, 24, 16, 14, 40, false), part(88, 24, 16, 14, 40, false), part(52, 8, 16, 22, core_hp(0), true)]),
-        // 沙蝎：两只钳子，背上的炮是芯。
+        // Sand Scorpion: two claws. The gun on its back is the core.
         1 => (112, 48, vec![part(0, 28, 22, 18, 55, false), part(90, 28, 22, 18, 55, false), part(48, 10, 16, 20, core_hp(1), true)]),
-        // 夜鸮：一只大飞翼，两个发动机，中间的眼睛是芯。
+        // Night Owl: a large flying wing with two engines. The eye in the middle is the core.
         2 => (128, 36, vec![part(12, 16, 18, 14, 60, false), part(98, 16, 18, 14, 60, false), part(56, 6, 16, 16, core_hp(2), true)]),
-        // 天穹要塞：四门炮，中间的反应堆是芯。
+        // Sky Fortress: four guns. The reactor in the middle is the core.
         _ => (
             144,
             60,
@@ -1368,12 +1369,12 @@ pub fn make_boss(stage: usize) -> Boss {
     Boss { x: (W as i32 - w) / 2, y: -h, w, h, t: 0, parts, dying: 0, spin: 0.0 }
 }
 
-/// 画大怪：身子用方块拼，每一块画成炮或者芯。
+/// Draws the boss: the body is made of rectangles. Each part is drawn as a gun or as the core.
 fn draw_boss(f: &mut Frame, b: &Boss, stage: usize) {
     let (x, y, w, h) = (b.x, b.y, b.w, b.h);
     match stage {
         0 => {
-            // 船身：灰，船头朝下尖。
+            // The hull: gray, with the bow pointing down.
             f.rect(x + 8, y, w - 16, h - 12, STEEL_LO);
             f.rect(x + 10, y + 2, w - 20, h - 16, STEEL);
             for k in 0..12 {
@@ -1384,7 +1385,7 @@ fn draw_boss(f: &mut Frame, b: &Boss, stage: usize) {
             f.rect(x + w - 8, y + 10, 6, 18, STEEL_LO);
         }
         1 => {
-            // 沙蝎：橄榄绿的身子，两条履带，黑边，在沙地上看得清。
+            // Sand Scorpion: an olive green body, two tracks, and a black edge that makes it clear on the sand.
             f.rect(x + 9, y + 3, w - 18, h - 10, INK);
             f.rect(x + 10, y + 4, w - 20, h - 12, OLIVE_LO);
             f.rect(x + 14, y + 8, w - 28, h - 20, OLIVE);
@@ -1400,7 +1401,7 @@ fn draw_boss(f: &mut Frame, b: &Boss, stage: usize) {
             }
         }
         2 => {
-            // 飞翼：深紫，翅膀往两边斜下去。
+            // The flying wing: dark purple. The wings slope down to both sides.
             for k in 0..h {
                 let half = w / 2 - k * w / (h * 3);
                 f.rect(x + w / 2 - half, y + k, half * 2, 1, if k % 6 == 0 { PURPLE } else { NIGHT });
@@ -1409,7 +1410,7 @@ fn draw_boss(f: &mut Frame, b: &Boss, stage: usize) {
             f.rect(x + w / 2 - 10, y + 2, 20, h - 6, CLOUD);
         }
         _ => {
-            // 要塞：一大块铁，边上一排灯。
+            // The fortress: a large block of iron with a row of lamps on the edge.
             f.rect(x - 1, y + 5, w + 2, h - 4, INK);
             f.rect(x + 19, y - 1, w - 38, 12, INK);
             f.rect(x, y + 6, w, h - 6, STEEL_LO);
@@ -1425,7 +1426,7 @@ fn draw_boss(f: &mut Frame, b: &Boss, stage: usize) {
     for p in &b.parts {
         let (px, py) = (x + p.dx, y + p.dy);
         if p.hp <= 0 {
-            // 打掉了：一个黑坑冒烟。
+            // Destroyed: a black hole that smokes.
             f.rect(px + 2, py + 2, p.w - 4, p.h - 4, INK);
             if (b.t / 5).is_multiple_of(3) {
                 f.rect(px + p.w / 2 - 1, py - 2, 3, 3, GRAY);
@@ -1439,7 +1440,7 @@ fn draw_boss(f: &mut Frame, b: &Boss, stage: usize) {
             f.rect(px + 1, py + 1, p.w - 2, p.h - 2, if hot { FLASH } else { c });
             f.rect(px + 4, py + 4, p.w - 8, p.h - 8, if hot { FLASH } else { hi });
             if !open {
-                // 没露出来：两扇门关着。
+                // The core is not open: two closed doors.
                 f.rect(px + p.w / 2, py + 1, 1, p.h - 2, INK);
             }
         } else {

@@ -1,28 +1,33 @@
-//! 六关的地图，自己画的。一关分几段，每段 10 行一样宽，读的时候接起来。
+//! The maps of the six levels. We drew them ourselves. A level has some parts. Each part has 10 rows of the same width.
+//! The loader joins the parts.
 //!
-//! 一个字符一格（16 像素）：
-//! `.` 空　`#` 地面　`R` 砖墙（打不碎）　`S` 石块　`B` 旧木箱（大个子顶得碎）
-//! `M` 包裹箱（一张邮票）　`P` 包裹箱（变大的包裹；已经大了出纸飞机）　`I` 包裹箱（金邮票）
-//! `T` 旧木箱，连着顶出好几张邮票　`L` 看不见的箱子（多一条命）
-//! `<` `>` 烟囱顶左右　`(` `)` 烟囱身左右　`~` 脏水、铁水（掉进去就没了）　`^` 地上的蒸汽口
-//! `=` 横着走的踏板　`|` 上下走的踏板　`o` 邮票　`@` 起点　`D` 邮局的门（终点）　`K` 中途点
-//! 敌人：`w` 发条兵　`k` 罐头虫　`r` 乌鸦　`s` 刺海胆　`c` 煤球（放在烟囱顶上面那格）　`X` 邮件大盗
+//! One character is one tile (16 pixels):
+//! `.` empty  `#` ground  `R` brick wall (does not break)  `S` stone block  `B` old crate (the big hero breaks it)
+//! `M` mail box (one stamp)  `P` mail box (the parcel that makes the hero big; a paper plane if he is big already)
+//! `I` mail box (gold stamp)
+//! `T` old crate that gives many stamps, one for each bump  `L` hidden crate (one more life)
+//! `<` `>` chimney top, left and right  `(` `)` chimney body, left and right
+//! `~` dirty water or molten iron (the hero dies if he falls in)  `^` steam vent in the ground
+//! `=` lift that moves left and right  `|` lift that moves up and down  `o` stamp  `@` start
+//! `D` post office door (the goal)  `K` checkpoint
+//! Enemies: `w` walker  `k` can bug  `r` crow  `s` spiky  `c` soot (put it in the tile above the chimney top)
+//! `X` mail thief
 //!
-//! 主角站在第 7 行（地面是第 8、9 行）。小个子跳得到 4 格高，跑起来 5 格。
+//! The hero stands in row 7 (the ground is rows 8 and 9). The small hero can jump 4 tiles high, or 5 tiles from a run.
 
 use crate::art::Theme;
 use vibeplay::full::lang;
 
 pub struct Level {
     pub name: &'static str,
-    /// 英文的关名。
+    /// The English name of the level.
     pub name_en: &'static str,
     pub theme: Theme,
     pub parts: &'static [[&'static str; 10]],
 }
 
 impl Level {
-    /// 按系统语言出的关名。
+    /// The level name in the system language.
     pub fn label(&self) -> &'static str {
         lang().pick(self.name_en, self.name)
     }
@@ -37,7 +42,7 @@ pub const LEVELS: [Level; 6] = [
     Level { name: "2-3 钟楼", name_en: "2-3 Clock Tower", theme: Theme::Tower, parts: &L6 },
 ];
 
-/// 一关接成一张地图：10 行，一样宽。
+/// Joins the parts of a level into one map: 10 rows of the same width.
 pub fn rows(l: &Level) -> Vec<String> {
     let mut out = vec![String::new(); 10];
     for part in l.parts {
@@ -48,7 +53,8 @@ pub fn rows(l: &Level) -> Vec<String> {
     out
 }
 
-// 1-1 早班：街道。先教顶箱子、踩发条兵，再有坑、石墩、罐头虫。
+// 1-1 Morning Run: a street. It first teaches how to bump boxes and stomp walkers. Then come pits, stone blocks and can
+// bugs.
 const L1: [[&str; 10]; 9] = [
     [
         "................",
@@ -160,7 +166,7 @@ const L1: [[&str; 10]; 9] = [
     ],
 ];
 
-// 1-2 下水道：低低的砖顶，一格格的台子，罐头虫多，暗处藏着邮票。
+// 1-2 Sewers: a low brick ceiling, many small platforms, many can bugs, and stamps in dark corners.
 const L2: [[&str; 10]; 8] = [
     [
         "RRRRRRRRRRRRRRRR",
@@ -260,7 +266,7 @@ const L2: [[&str; 10]; 8] = [
     ],
 ];
 
-// 1-3 屋顶：一栋栋房子中间是坑，烟囱里冒煤球，乌鸦飞，宽的坑上有踏板。
+// 1-3 Rooftops: pits between the houses, soot in the chimneys, crows in the air, and lifts over the wide pits.
 const L3: [[&str; 10]; 8] = [
     [
         "....................",
@@ -360,7 +366,8 @@ const L3: [[&str; 10]; 8] = [
     ],
 ];
 
-// 2-1 夜港：码头上一堆箱子，中间是水，刺海胆和罐头虫多，乌鸦从后面追。
+// 2-1 Night Harbor: piles of boxes on the dock with water between them, many spikies and can bugs. Crows come from
+// behind.
 const L4: [[&str; 10]; 8] = [
     [
         "....................",
@@ -460,7 +467,7 @@ const L4: [[&str; 10]; 8] = [
     ],
 ];
 
-// 2-2 夜屋顶：上下走的踏板，坑更宽，乌鸦和煤球更多。
+// 2-2 Night Roofs: lifts that go up and down, wider pits, more crows and more soot.
 const L5: [[&str; 10]; 8] = [
     [
         "....................",
@@ -560,7 +567,8 @@ const L5: [[&str; 10]; 8] = [
     ],
 ];
 
-// 2-3 钟楼：蒸汽口一阵阵喷，铁水上有踏板，最后和邮件大盗打一场。
+// 2-3 Clock Tower: vents blow steam from time to time, lifts cross the molten iron, and the mail thief waits at the
+// end.
 const L6: [[&str; 10]; 8] = [
     [
         "RRRRRRRRRRRRRRRRRRRR",

@@ -1,15 +1,15 @@
-//! 集市：登录、发布、看状态、下架（QingOS 的 ADR 0037）。服务端是 vibeplay-api。
+//! The Market: log in, publish, show status, unpublish (QingOS ADR 0037). The server is vibeplay-api.
 //!
 //! ```text
 //! POST /v1/login/start                    → {device_code, user_code, verification_uri, interval}
-//! POST /v1/login/poll  {device_code}      → {pending} 或 {token, login}
-//! POST /v1/publish     multipart：package、agree=yes、shot×3、source（--source 才有）   头 authorization: Bearer <令牌>
+//! POST /v1/login/poll  {device_code}      → {pending} or {token, login}
+//! POST /v1/publish     multipart: package, agree=yes, shot×3, source (only with --source)   header authorization: Bearer <token>
 //! GET  /v1/status?name=                   → {login, apps: [...], rejected: [...]}
 //! POST /v1/unpublish   {name, version?}
 //! ```
 //!
-//! 登录走 GitHub 的设备码：人在浏览器里输码，agent 替不了。令牌存在 ~/.config/vibeplay/market.json，不进仓库。
-//! 发布前在这台电脑上先查一遍（服务端还会再查）：清单、不开窗口跑 600 帧、截三张图、打不带 `.cwasm` 的包。
+//! Login uses the GitHub device code: a person types the code in a browser; an agent cannot do it. The token is in ~/.config/vibeplay/market.json and does not go into the repository.
+//! Before it publishes, this computer does the checks first (the server does them again): the manifest, 600 frames with no window, three screenshots, a package without `.cwasm`.
 
 use crate::game::Game;
 use crate::player::Player;
@@ -21,14 +21,14 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// 集市的地址。`--market` 和环境变量 `VIBEPLAY_MARKET` 能换（本机试的时候指 wrangler dev）。
+/// The address of the Market. `--market` and the `VIBEPLAY_MARKET` environment variable can change it (for a local test, use the wrangler dev address).
 pub const DEFAULT: &str = "https://api.vibeplay.korekore.ai";
-/// 不开窗口跑几帧不出错才发（ADR 0037 第 5 条）。
+/// The game must run this number of frames with no window and no error before it can be published (ADR 0037, item 5).
 const FRAMES: u64 = 600;
-/// 在哪几帧截图，跟着包一起传。
+/// The frames for the screenshots. They go with the package.
 const SHOTS: [u64; 3] = [60, 180, 420];
-/// 系统的名字：集市上谁都不能用。服务端也查。
-/// 掌机预装的四款游戏（courier、ironcamp、skyfire、thunder）不在这里：只有官方账号能发，由服务端判断。
+/// Names of the system: nobody can use them in the Market. The server checks this too.
+/// The four preinstalled games (courier, ironcamp, skyfire, thunder) are not here: only the official account can publish them, and the server decides that.
 const RESERVED: [&str; 10] = ["qing", "market", "settings", "agenda", "list", "family", "duck", "vibebuddy", "vibeplay", "full-block"];
 
 #[derive(Serialize, Deserialize, Default)]
@@ -36,10 +36,10 @@ struct Saved {
     market: String,
     token: String,
     login: String,
-    /// 同意过条款：有权发布包里的全部内容。只问一次。
+    /// The user agreed to the terms: they have the right to publish everything in the package. Asked only once.
     #[serde(default)]
     agreed: bool,
-    /// 作者答应过公开源码的游戏（QingOS ADR 0044）。每个游戏只问一次。
+    /// Games whose author agreed to share the source (QingOS ADR 0044). Asked once for each game.
     #[serde(default)]
     public: Vec<String>,
 }
@@ -64,7 +64,7 @@ fn save(s: &Saved) -> Result<()> {
     Ok(())
 }
 
-/// 用哪个集市：`--market`，再看环境变量，再看登录时存的，最后是默认的。
+/// Which Market to use: `--market`, then the environment variable, then the one saved at login, then the default.
 pub fn url(arg: Option<&str>) -> String {
     let u = arg.map(str::to_string).or_else(|| std::env::var("VIBEPLAY_MARKET").ok()).or_else(|| saved().map(|s| s.market)).unwrap_or_else(|| DEFAULT.into());
     u.trim().trim_end_matches('/').to_string()
@@ -74,7 +74,7 @@ fn agent() -> ureq::Agent {
     ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(120))).http_status_as_error(false).build().into()
 }
 
-/// 回的 JSON；不是 2xx 时拿服务端说的原因报错。
+/// The JSON of the response. If the status is not 2xx, return an error with the reason from the server.
 fn reply(r: Result<ureq::http::Response<ureq::Body>, ureq::Error>, market: &str) -> Result<Value> {
     let mut r = r.with_context(|| pick(format!("连不上集市 {market}"), format!("Cannot connect to the market {market}.")))?;
     let status = r.status().as_u16();
@@ -109,7 +109,7 @@ pub fn login(market: &str) -> Result<()> {
         let r = reply(a.post(format!("{market}/v1/login/poll")).header("accept-language", crate::lang()).send_json(json!({ "device_code": code })), market)?;
         if let Some(t) = r["token"].as_str() {
             let who = r["login"].as_str().unwrap_or("").to_string();
-            // 同一个账号再登录：同意过的、答应公开过的照旧。
+            // The same account logs in again: keep its agreement to the terms and to the shared sources.
             let same = saved().filter(|s| s.login == who);
             let agreed = same.as_ref().is_some_and(|s| s.agreed);
             let public = same.map(|s| s.public).unwrap_or_default();
@@ -128,7 +128,7 @@ pub fn login(market: &str) -> Result<()> {
     }
 }
 
-/// 清单里集市要、命令行别处不查的几项。服务端还会再查一遍。
+/// The manifest fields that the Market needs and that other commands do not check. The server checks them again.
 fn check_manifest(g: &Game) -> Result<()> {
     let text = std::fs::read_to_string(g.dir.join("app.toml"))?;
     let v: toml::Value = toml::from_str(&text)?;
@@ -175,7 +175,7 @@ fn check_manifest(g: &Game) -> Result<()> {
     Ok(())
 }
 
-/// 不开窗口跑 600 帧，顺路截三张图：回每张 PNG 的字节。
+/// Run 600 frames with no window and take three screenshots on the way. Returns the bytes of each PNG.
 fn trial(g: &Game, wasm: &Path) -> Result<Vec<Vec<u8>>> {
     qfull::full::set_lang("en");
     let mut p = Player::load(wasm, None, g.m.memory_mb)?;
@@ -195,7 +195,7 @@ fn trial(g: &Game, wasm: &Path) -> Result<Vec<Vec<u8>>> {
     Ok(shots)
 }
 
-/// 问一次条款。只在有人的终端上能答。
+/// Ask about the terms once. Only a terminal with a person can answer.
 fn agree(s: &mut Saved) -> Result<()> {
     if s.agreed {
         return Ok(());
@@ -213,7 +213,7 @@ fn agree(s: &mut Saved) -> Result<()> {
     save(s)
 }
 
-/// 列出要公开的源码，第一次公开这个游戏时问作者。只在有人的终端上能答。
+/// List the source files that will be public. Ask the author the first time this game shares its source. Only a terminal with a person can answer.
 fn agree_source(s: &mut Saved, name: &str, src: &source::Source) -> Result<()> {
     let kb = src.bytes.len().div_ceil(1024);
     println!("{}", pick(format!("要公开的源码（开源协议 {}，压缩后 {kb} KB）：", src.license), format!("Source code to make public (license {}, {kb} KB compressed):", src.license)));
@@ -239,7 +239,7 @@ fn agree_source(s: &mut Saved, name: &str, src: &source::Source) -> Result<()> {
     save(s)
 }
 
-/// multipart 的身子：几个 (名字, 文件名, 字节)。
+/// The multipart body: a list of (name, file name, bytes).
 fn multipart(parts: &[(&str, Option<&str>, &[u8])]) -> (String, Vec<u8>) {
     let boundary = format!("vibeplay{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos());
     let mut body = Vec::new();

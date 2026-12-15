@@ -1,8 +1,8 @@
-//! 新版本：命令跑完提示一句（一天最多查一次），`vibeplay update` 替人重装。
+//! New versions: after a command, print one line about it (checks once a day at most). `vibeplay update` reinstalls for the user.
 //!
-//! 装命令行是 `cargo install --git`，装的是 main 上的那一版。所以最新的版本就是 main 上 Cargo.toml 写的版本。
-//! 查的时候只取那个文件，不带任何关于这台电脑、这个人的东西。查过的结果存在 ~/.config/vibeplay/update.json。
-//! 设 VIBEPLAY_NO_UPDATE_CHECK=1 就不查；CI 里（有 CI 环境变量）也不查。
+//! `cargo install --git` installs the version on main. So the latest version is the one in Cargo.toml on main.
+//! The check gets only that file. It sends nothing about this computer or this person. The result is in ~/.config/vibeplay/update.json.
+//! VIBEPLAY_NO_UPDATE_CHECK=1 turns the check off. In CI (when the CI environment variable is set), there is no check.
 
 use crate::pick;
 use anyhow::{bail, Context, Result};
@@ -11,26 +11,26 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const REPO: &str = "https://github.com/second-state/vibeplay-sdk";
 const CARGO_TOML: &str = "https://raw.githubusercontent.com/second-state/vibeplay-sdk/main/Cargo.toml";
-/// 隔多久查一次。
+/// The time between two checks.
 const EVERY: u64 = 24 * 3600;
 
-/// 这台装的版本。
+/// The version on this computer.
 fn current() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
-/// 重装用的那一行命令。
+/// The command that reinstalls.
 fn install_line() -> String {
     format!("cargo install --git {REPO} vibeplay-cli --force")
 }
 
-/// 从 Cargo.toml 读 `[workspace.package]` 的 version。
+/// Read version in `[workspace.package]` from Cargo.toml.
 fn version_in(cargo_toml: &str) -> Option<String> {
     let v: toml::Value = toml::from_str(cargo_toml).ok()?;
     Some(v.get("workspace")?.get("package")?.get("version")?.as_str()?.to_string())
 }
 
-/// `主.次.补` 比大小。写错的当 0。`a` 比 `b` 新吗。
+/// Compare `major.minor.patch`. A part that is not a number counts as 0. Is `a` newer than `b`?
 fn newer(a: &str, b: &str) -> bool {
     let n = |s: &str| -> [u64; 3] {
         let mut r = [0; 3];
@@ -42,7 +42,7 @@ fn newer(a: &str, b: &str) -> bool {
     n(a) > n(b)
 }
 
-/// 取 main 上的版本。`secs` 秒没回就算了。
+/// Get the version on main. Give up after `secs` seconds.
 fn latest(secs: u64) -> Result<String> {
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(secs))).build().into();
     let body = agent.get(CARGO_TOML).call()?.body_mut().read_to_string()?;
@@ -57,8 +57,8 @@ fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-/// 命令跑完调：有新版就在 stderr 上说一句（stdout 留给命令自己的输出）。上次查过不到一天就用上次的结果。
-/// 查不了（没网、超时）什么都不说，明天再查。
+/// Call this after a command. If there is a new version, print one line on stderr (stdout is for the output of the command). If the last check was less than a day ago, use its result.
+/// If the check fails (no network, timeout), print nothing and check again tomorrow.
 pub fn hint() {
     if std::env::var_os("VIBEPLAY_NO_UPDATE_CHECK").is_some_and(|v| !v.is_empty()) || std::env::var_os("CI").is_some() {
         return;
@@ -87,7 +87,7 @@ pub fn hint() {
     }
 }
 
-/// `vibeplay update`：main 上的版本比这台新，就跑 `cargo install --git … --force` 重装。
+/// `vibeplay update`: if main has a newer version than this computer, run `cargo install --git … --force` to reinstall.
 pub fn run() -> Result<()> {
     match latest(15) {
         Ok(l) if !newer(&l, current()) => {
@@ -95,7 +95,7 @@ pub fn run() -> Result<()> {
             return Ok(());
         }
         Ok(l) => println!("{}", pick(format!("升级 {} → {l}：{}", current(), install_line()), format!("Updating {} → {l}: {}", current(), install_line()))),
-        // 查不了也能装：装的是 main 上的那一版。
+        // The install can work even when the check fails: it installs the version on main.
         Err(e) => println!("{}", pick(format!("查不了最新的版本（{e}），照样重装：{}", install_line()), format!("Cannot check the latest version ({e}). Reinstalling anyway: {}", install_line()))),
     }
     let ok = std::process::Command::new("cargo")
@@ -106,7 +106,7 @@ pub fn run() -> Result<()> {
     if !ok {
         bail!(pick(format!("没装上。自己在终端里跑：{}", install_line()), format!("The update failed. Run this in your terminal: {}", install_line())));
     }
-    // 存的结果作废：下次命令跑完重新查。
+    // Drop the saved result: the next command checks again.
     if let Some(p) = cache() {
         let _ = std::fs::remove_file(p);
     }
@@ -131,7 +131,7 @@ mod tests {
         assert!(newer("1.0.0", "0.99.0"));
         assert!(!newer("0.4.1", "0.4.1"));
         assert!(!newer("0.4.0", "0.4.1"));
-        assert!(!newer("x", "0.4.1"), "写错的当 0");
+        assert!(!newer("x", "0.4.1"), "a bad number counts as 0");
     }
 
     #[test]

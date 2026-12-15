@@ -1,4 +1,4 @@
-//! 调色板和精灵：每个人的颜色、小图标、王冠、骰子。
+//! The palette and the sprites: the player colors, small icons, the crown, and the die.
 
 use vibeplay::full::{Frame, Sprite};
 
@@ -12,7 +12,7 @@ pub const GOLD: u8 = 6;
 pub const GOLD_HI: u8 = 7;
 pub const PIP: u8 = 8;
 pub const SHADE: u8 = 9;
-/// 六个人的颜色：主色从 10 起，亮的从 16 起，暗的从 22 起。
+/// The colors of the six players: main colors start at 10, light ones at 16, and dark ones at 22.
 pub const BASE: u8 = 10;
 pub const LIGHT: u8 = 16;
 pub const DARK: u8 = 22;
@@ -50,7 +50,8 @@ pub fn palette(f: &mut Frame) {
     }
 }
 
-/// 每个人的小图标，8×8：星、心、方块、草花、月亮、闪电。画成颜色格 1，用的时候 `recolor`。
+/// The small icon of each player, 8×8: star, heart, diamond, club, moon, and lightning. They use palette index 1.
+/// Change it with `recolor`.
 pub fn icons() -> [Sprite; MAX_PLAYERS] {
     let rows: [[&str; 8]; MAX_PLAYERS] = [
         ["...x....", "...x....", "..xxx...", "xxxxxxx.", ".xxxxx..", "..xxx...", ".xx.xx..", ".x...x.."],
@@ -63,12 +64,12 @@ pub fn icons() -> [Sprite; MAX_PLAYERS] {
     rows.map(|r| Sprite::art(&r, &[('x', 1)]))
 }
 
-/// 领先的人头上的小王冠。
+/// The small crown on the card of the leader.
 pub fn crown() -> Sprite {
     Sprite::art(&["y...y...y", "gg.ggg.gg", "ggggggggg", "gyggyggyg", "ggggggggg"], &[('g', GOLD), ('y', GOLD_HI)])
 }
 
-/// 骰子一面上的点在哪：3×3 的格子里哪几格有点。
+/// The dots on one face of the die: which cells of a 3×3 grid have a dot.
 pub fn pips(face: u8) -> &'static [(i32, i32)] {
     match face {
         1 => &[(1, 1)],
@@ -80,11 +81,11 @@ pub fn pips(face: u8) -> &'static [(i32, i32)] {
     }
 }
 
-/// 画一个骰子：左上角 (x, y)，边长 `s` 像素。`tilt` 不是 0 时画成转着的样子（一边压扁）。
+/// Draws a die: top left corner (x, y), side `s` pixels. If `tilt` is not 0, the die looks like it turns (narrower).
 pub fn draw_die(f: &mut Frame, x: i32, y: i32, s: i32, face: u8, tilt: i32) {
     let w = s - tilt.abs() * 4;
     let x = x + (s - w) / 2;
-    // 影子、黑边、白面、下边一条暗的。
+    // The shadow, the black edge, the white face, and a dark line at the bottom.
     f.rect(x + 2, y + 3, w, s, INK);
     f.rect(x, y + 1, w, s - 2, INK);
     f.rect(x + 1, y, w - 2, s, INK);

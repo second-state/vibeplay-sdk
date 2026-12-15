@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""给 vibeplay 库烘自带的点阵字（SDK 的维护者用，写游戏的人不用跑）。
+"""Make the built-in bitmap font of the vibeplay library (for the maintainers of the SDK; people who write games do not need it).
 
-字体是缝合像素字体 12px 等宽（Fusion Pixel Font，TakWolf，OFL-1.1）：
+The font is Fusion Pixel Font 12px monospaced (by TakWolf, OFL-1.1):
   https://github.com/TakWolf/fusion-pixel-font/releases
-  下 fusion-pixel-font-12px-monospaced-bdf-v<版本>.zip。字体文件不进仓库，许可证在 vibeplay/fonts/fusion-pixel-font/。
+  Download fusion-pixel-font-12px-monospaced-bdf-v<version>.zip. The font files are not in the repository. The licenses are in vibeplay/fonts/fusion-pixel-font/.
 
-  python3 tools/make-font.py <字体 .zip 或 .bdf>
+  python3 tools/make-font.py <font .zip or .bdf>
 
-带的字：可打印的 ASCII、GB2312 里的全部字（6763 个汉字和常用的符号）。写 vibeplay/src/font.rs。
+It contains the printable ASCII and all characters of GB2312 (6763 Chinese characters and common symbols). It writes vibeplay/src/font.rs.
 """
 import pathlib, re, sys, zipfile
 
@@ -31,11 +31,11 @@ for hi in range(0xA1, 0xF8):
             want.add(bytes([hi, lo]).decode("gb2312"))
         except UnicodeDecodeError:
             pass
-# 读 BDF：FONTBOUNDINGBOX 定 12 行的框，基线在框底往上 descent 行。
+# Read the BDF: FONTBOUNDINGBOX gives the box of 12 rows. The baseline is `descent` rows above the bottom of the box.
 m = re.search(r"^FONTBOUNDINGBOX (\d+) (\d+) (-?\d+) (-?\d+)", bdf, re.M)
 box_h, descent = int(m.group(2)), -int(m.group(4))
 if box_h != 12:
-    sys.exit(f"要 12px 的字体，这个是 {box_h}px")
+    sys.exit(f"The font must be 12px. This one is {box_h}px")
 glyphs = {}
 for chunk in bdf.split("STARTCHAR")[1:]:
     enc = int(re.search(r"^ENCODING (-?\d+)", chunk, re.M).group(1))
@@ -59,7 +59,7 @@ for chunk in bdf.split("STARTCHAR")[1:]:
 
 missing = sorted(want - set(glyphs))
 if missing:
-    print("字体里没有：" + "".join(missing), file=sys.stderr)
+    print("Not in the font: " + "".join(missing), file=sys.stderr)
 
 
 def lit(ch):
@@ -67,12 +67,12 @@ def lit(ch):
 
 
 lines = [
-    "// 由 tools/make-font.py 生成，不要手改。",
-    f"// 字形来自缝合像素字体 12px 等宽（{font_name}），https://github.com/TakWolf/fusion-pixel-font",
-    "// Copyright (c) 2022, TakWolf。SIL Open Font License 1.1，全文和它带的上游许可证在 vibeplay/fonts/fusion-pixel-font/。",
+    "// Made by tools/make-font.py. Do not edit by hand.",
+    f"// The glyphs come from Fusion Pixel Font 12px monospaced ({font_name}), https://github.com/TakWolf/fusion-pixel-font",
+    "// Copyright (c) 2022, TakWolf. SIL Open Font License 1.1. The full text and the upstream licenses are in vibeplay/fonts/fusion-pixel-font/.",
     "use qapp::full::{Font, Glyph};",
     "",
-    "/// 自带的点阵字：12 像素高，ASCII 和 GB2312 的全部字。",
+    "/// The built-in bitmap font: 12 pixels high, with ASCII and all characters of GB2312.",
     "#[rustfmt::skip]",
     "pub static FONT: Font = Font { glyphs: &[",
 ]
@@ -82,4 +82,4 @@ for ch in sorted(glyphs):
 lines.append("] };")
 out = pathlib.Path(__file__).resolve().parent.parent / "vibeplay" / "src" / "font.rs"
 out.write_text("\n".join(lines) + "\n", encoding="utf-8")
-print(f"{out}：{len(glyphs)} 个字")
+print(f"{out}: {len(glyphs)} characters")

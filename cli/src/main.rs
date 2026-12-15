@@ -1,4 +1,4 @@
-//! vibeplay：做掌机游戏的命令行。人和 agent 用的是同一套命令，`vibeplay help` 看全部。
+//! vibeplay: the command line to make games for the handheld. People and agents use the same commands. `vibeplay help` shows them all.
 
 mod device;
 mod game;
@@ -96,7 +96,7 @@ Window keys: arrow keys, X=A, Z=B, S=X, A=Y, Q=L1, W=R1, Enter=Start, right Shif
 The command line speaks Chinese when the system language is Chinese (LANG=zh_CN…), and English for other languages. VIBEPLAY_LANG=zh or VIBEPLAY_LANG=en sets it.
 After a command, it tells you when a new version is out. It checks at most once a day and only reads Cargo.toml on GitHub. VIBEPLAY_NO_UPDATE_CHECK=1 turns this off.";
 
-/// 命令行说哪种话：先看 VIBEPLAY_LANG，再看 LC_ALL、LC_MESSAGES、LANG（取第一个不空的）。`zh` 开头说中文，别的说英文。
+/// The language of the command line: first VIBEPLAY_LANG, then LC_ALL, LC_MESSAGES, LANG (the first one that is not empty). If it starts with `zh`, use Chinese. If not, use English.
 pub fn zh() -> bool {
     static ZH: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ZH.get_or_init(|| {
@@ -104,7 +104,7 @@ pub fn zh() -> bool {
     })
 }
 
-/// 中文、英文各一句，照命令行的语言挑一句。两句都先拼好。
+/// Takes a Chinese text and an English text, and returns the one for the command line language. Both are built before the call.
 pub fn pick<T>(zh_: T, en: T) -> T {
     if zh() {
         zh_
@@ -113,18 +113,18 @@ pub fn pick<T>(zh_: T, en: T) -> T {
     }
 }
 
-/// 集市请求带的 Accept-Language：服务端照它回中文或英文的错误。
+/// The Accept-Language of requests to the Market: the server uses it to return errors in Chinese or English.
 pub fn lang() -> &'static str {
     pick("zh", "en")
 }
 
-/// 命令行的参数：位置参数和 `--名字 值`。
+/// The command line arguments: positional arguments and `--name value`.
 struct Args {
     pos: Vec<String>,
     opts: HashMap<String, String>,
 }
 
-/// 不带值的开关。
+/// Switches that take no value.
 const SWITCHES: [&str; 4] = ["headless", "watch", "remote", "source"];
 
 impl Args {
@@ -150,11 +150,11 @@ impl Args {
     fn path(&self, k: &str) -> Option<PathBuf> {
         self.get(k).map(PathBuf::from)
     }
-    /// 第 `i` 个位置参数当游戏的目录，没有就是当前目录。
+    /// Positional argument `i` as the game directory. If there is none, use the current directory.
     fn game(&self, i: usize) -> PathBuf {
         PathBuf::from(self.pos.get(i).map(String::as_str).unwrap_or("."))
     }
-    /// 只认这几个 `--名字`，别的报错：打错了不会悄悄被忽略。
+    /// Accept only these `--name` options. Others are errors, so a typo is not silently ignored.
     fn only(&self, known: &[&str]) -> Result<()> {
         for k in self.opts.keys() {
             if !known.contains(&k.as_str()) {
@@ -203,7 +203,7 @@ fn run(mut args: Vec<String>) -> Result<()> {
             let frames: u64 = a.get("frames").context(pick("--headless 要 --frames N", "--headless needs --frames N"))?.parse().context(pick("--frames 要整数", "--frames needs an integer"))?;
             let mut p = load(&a, a.path("data"))?;
             p.run(frames, &script(&a)?, |n, t| match t.channel {
-                // 第五个声道放的是短录音（tone_wav），没有频率。
+                // The fifth channel plays short recordings (tone_wav). It has no frequency.
                 4 => println!("{}", pick(format!("帧 {n} 录音 毫秒={} 音量={}", t.ms, t.volume), format!("frame {n} recording ms={} volume={}", t.ms, t.volume))),
                 _ => println!("{}", pick(format!("帧 {n} 音调 声道={} 频率={} 毫秒={} 音量={}", t.channel, t.hz, t.ms, t.volume), format!("frame {n} tone channel={} hz={} ms={} volume={}", t.channel, t.hz, t.ms, t.volume))),
             })?;
@@ -303,7 +303,7 @@ fn script(a: &Args) -> Result<script::Script> {
     }
 }
 
-/// 编好游戏、装进播放器。`data` 是存档的目录，None 时存不了。
+/// Build the game and load it into the player. `data` is the save directory. With None, the game cannot save.
 fn load(a: &Args, data: Option<PathBuf>) -> Result<Player> {
     match a.get("lang").unwrap_or("en") {
         l @ ("en" | "zh") => qfull::full::set_lang(l),
@@ -321,7 +321,7 @@ fn load(a: &Args, data: Option<PathBuf>) -> Result<Player> {
     Ok(p)
 }
 
-/// `--time`：`2026-11-14T07:30:00`（本机时区）或带偏移的 `2026-11-14T07:30:00+09:00`。中间的 T 也能写成空格。
+/// `--time`: `2026-11-14T07:30:00` (local time zone), or with an offset: `2026-11-14T07:30:00+09:00`. A space can replace the T.
 fn parse_time(t: &str) -> Result<(i64, i32)> {
     use chrono::{Local, NaiveDateTime, TimeZone};
     let t = t.trim().replacen(' ', "T", 1);
@@ -343,7 +343,7 @@ fn shot(a: &Args) -> Result<()> {
     at.sort();
     let name = game::module_of(&a.game(0))?.1;
     let mut p = load(a, a.path("data"))?;
-    // 真彩的画面（frame = "640x480"）默认不放大：和掌机的屏上一样大。
+    // True-color frames (frame = "640x480") are not scaled by default: the same size as on the handheld screen.
     let one = p.full().format() == qfull::full::Format::Rgb565;
     let scale: usize = a.get("scale").map(str::parse).transpose().context(pick("--scale 要整数", "--scale needs an integer"))?.unwrap_or(if one { 1 } else { 3 });
     let crop = match a.get("crop") {
@@ -378,7 +378,7 @@ fn write(out: &Path, bytes: &[u8]) -> Result<()> {
     std::fs::write(out, bytes).with_context(|| pick(format!("写不了 {}", out.display()), format!("Cannot write {}", out.display())))
 }
 
-/// 查开发机：一样一样说好没好，没好的给出修的命令。
+/// Check this computer. For each item, say if it is ready. If it is not, give the command that fixes it.
 fn doctor() -> Result<()> {
     let mut bad = 0;
     let mut check = |ok: bool, what: &str, fix: &str| {

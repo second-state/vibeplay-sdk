@@ -1,9 +1,11 @@
-//! 小 app《桌面时钟》：竖在键盘边上看的大字时钟，底下一个像素鱼缸。
+//! The app Desk Clock: a clock with big digits to put next to your keyboard, with a pixel fish tank below it.
 //!
-//! 上面是点阵的大字「时:分」，冒号每秒闪一次，旁边小字是秒。最上面一行是日期和星期。
-//! 下面是鱼缸：鱼游、气泡往上冒、水草摆。缸里的灯跟着钟走：白天蓝，傍晚暖，夜里暗，鱼睡觉。
-//! A 换 12 和 24 小时制，上下换颜色，两样都存着。别的时候不用按。
-//! 鱼和气泡只看帧数，不用随机数：`vibeplay shot --time` 每次截出来一样。
+//! The top half shows "hour:minute" in big dot-matrix digits. The colon blinks once a second. The small digits next to
+//! it are the seconds. The top line is the date and the weekday.
+//! Below is the fish tank: fish swim, bubbles rise, and plants sway. The tank light follows the clock: blue in the day,
+//! warm in the evening, and dark at night, when the fish sleep.
+//! A changes between 12-hour and 24-hour time. Up and down change the color. It saves both. No other keys.
+//! Fish and bubbles use only the frame count, not random numbers: `vibeplay shot --time` always gives the same picture.
 
 #[cfg(test)]
 mod tests;
@@ -14,7 +16,7 @@ use vibeplay::{Time, FONT};
 
 const SAVE: &str = "settings";
 
-// 调色板：时钟这一半跟着颜色主题，鱼缸这一半跟着时辰。每帧都重填。
+// The palette: the clock half follows the color theme, and the tank half follows the hour. Each frame fills it again.
 const BG: u8 = 0;
 const DIGIT: u8 = 1;
 const DOT_OFF: u8 = 2;
@@ -36,10 +38,10 @@ const ROCK_HI: u8 = 21;
 const BUBBLE: u8 = 22;
 const EYE: u8 = 30;
 const ZZZ: u8 = 31;
-/// 每条鱼三格：身子、鳍、花纹。
+/// Three palette indexes for each fish: body, fin, and stripe.
 const FISH0: u8 = 40;
 
-/// 鱼缸里的东西白天的颜色。傍晚、夜里在这上面调。
+/// The day colors of the things in the tank. The evening and night colors are made from these.
 const TANK: [(u8, [u8; 3]); 13] = [
     (GLASS, [70, 84, 96]),
     (SAND, [214, 186, 128]),
@@ -56,7 +58,7 @@ const TANK: [(u8, [u8; 3]); 13] = [
     (BOX_TEXT, [240, 240, 232]),
 ];
 
-/// 鱼：身子、鳍、花纹的颜色，游的高度（像素），速度（1/16 像素每帧），起点。
+/// A fish: body, fin, and stripe colors, swim height (pixels), speed (1/16 pixel per frame), and start point.
 struct FishKind {
     colors: [[u8; 3]; 3],
     y: i32,
@@ -71,7 +73,7 @@ const FISH: [FishKind; 4] = [
     FishKind { colors: [[240, 88, 120], [255, 180, 200], [255, 240, 240]], y: 124, speed: 7, start: 410 },
 ];
 
-/// 颜色主题：背景、亮的点、暗的点、日期的字、小字。
+/// A color theme: the background, the lit dots, the unlit dots, the date text, and the small text.
 struct Theme {
     en: &'static str,
     zh: &'static str,
@@ -86,7 +88,7 @@ const THEMES: [Theme; 5] = [
     Theme { en: "Paper", zh: "白纸", colors: [[232, 224, 206], [44, 44, 60], [214, 204, 182], [70, 62, 54], [130, 120, 104]] },
 ];
 
-/// 缸里的灯：跟着几点换。
+/// The tank light. It changes with the hour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Light {
     Day,
@@ -94,7 +96,7 @@ pub enum Light {
     Night,
 }
 
-/// 几点用哪种灯：6 点到 16 点白天，17 到 19 点傍晚，别的是夜里。
+/// The light for each hour: hours 6 to 16 are day, 17 to 19 are evening, and the others are night.
 pub fn light(hour: u32) -> Light {
     match hour {
         6..=16 => Light::Day,
@@ -103,15 +105,15 @@ pub fn light(hour: u32) -> Light {
     }
 }
 
-/// 上午还是下午（12 小时制用）。
+/// Morning or afternoon (for the 12-hour clock).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Half {
     Am,
     Pm,
 }
 
-/// 大字的四位：时的两位、分的两位。None 是空着不画（12 小时制的 1 到 9 点）。
-/// 12 小时制：0 点是 12 AM，12 点是 12 PM，13 点是 1 PM。
+/// The four big digits: two for the hour and two for the minute. None is empty (1 to 9 o'clock in 12-hour time).
+/// 12-hour time: hour 0 is 12 AM, hour 12 is 12 PM, and hour 13 is 1 PM.
 pub fn clock(hour: u32, minute: u32, h12: bool) -> ([Option<u8>; 4], Option<Half>) {
     let (h, half) = if h12 {
         let half = if hour < 12 { Half::Am } else { Half::Pm };
@@ -134,7 +136,7 @@ const WEEK_EN: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 const WEEK_ZH: [&str; 7] = ["一", "二", "三", "四", "五", "六", "日"];
 const MONTH_EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/// 日期那一行：「Saturday, Nov 14」或「11月14日 星期六」。
+/// The date line, for example "Saturday, Nov 14".
 pub fn date_line(t: &Time) -> String {
     let wd = t.weekday as usize % 7;
     lang().pick(
@@ -143,7 +145,7 @@ pub fn date_line(t: &Time) -> String {
     )
 }
 
-/// 点阵大字：一个字 5×8 个点。
+/// Big dot-matrix digits: 5×8 dots each.
 const DIGITS: [[&str; 8]; 10] = [
     [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
     ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."],
@@ -156,31 +158,31 @@ const DIGITS: [[&str; 8]; 10] = [
     [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", "#...#", ".###."],
     [".###.", "#...#", "#...#", "#...#", ".####", "....#", "...#.", ".##.."],
 ];
-/// 一个点占几个像素（4 个亮，1 个空）。
+/// How many pixels one dot uses (4 lit, 1 empty).
 const PITCH: i32 = 5;
 const DOT: i32 = 4;
-/// 大字的位置：四个字的左边，和上边。
+/// The position of the big digits: the left edge of each digit, and the top edge.
 const DIGIT_X: [i32; 4] = [56, 86, 126, 156];
 const COLON_X: i32 = 116;
 const CLOCK_Y: i32 = 20;
 
-/// 鱼缸：里面的水从 TANK_TOP 到 SAND_TOP，沙子到 TANK_BOTTOM。
+/// The fish tank: the water is from TANK_TOP to SAND_TOP, and the sand is from there to TANK_BOTTOM.
 const TANK_L: i32 = 6;
 const TANK_R: i32 = 234;
 const TANK_TOP: i32 = 68;
 const SAND_TOP: i32 = 144;
 const TANK_BOTTOM: i32 = 156;
 
-/// 一圈 16 格的正弦，-8 到 8。摆、晃都用它。
+/// One sine cycle in 16 entries, -8 to 8. All sway and wobble uses it.
 const SIN: [i32; 16] = [0, 3, 6, 7, 8, 7, 6, 3, 0, -3, -6, -7, -8, -7, -6, -3];
 fn sin(i: i32) -> i32 {
     SIN[i.rem_euclid(16) as usize]
 }
 
-/// 4×4 的有序抖动表：两种颜色之间一格一格交错。
+/// A 4×4 ordered dither table: it mixes two colors pixel by pixel.
 const BAYER: [[i32; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
-/// 刚按了键时屏幕中间出的一行字。
+/// The line of text that appears in the middle of the screen after a key press.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Toast {
     Help,
@@ -188,19 +190,20 @@ pub enum Toast {
     Theme,
 }
 
-/// 开机后、按了键后，那行字留多少帧。
+/// How many frames the text stays after a key press, and after the app starts.
 const TOAST_FRAMES: u32 = 150;
 const HELP_FRAMES: u32 = 300;
 
 pub struct Game {
     pub frame: Frame,
     pub keys: Keys,
-    /// 开了多少帧。鱼、气泡、水草都只看它。
+    /// How many frames the app has run. The fish, the bubbles, and the plants use only this.
     pub t: u32,
     pub h12: bool,
     pub theme: usize,
     pub toast: Option<(Toast, u32)>,
-    /// 上一帧的秒，和那一秒从第几帧开始：冒号前半秒亮，后半秒灭。
+    /// The second of the last frame, and the frame where that second started. The colon is on for the first half of
+    /// each second and off for the second half.
     last_sec: u32,
     sec_start: u32,
     fish: [Sprite; 2],
@@ -223,7 +226,8 @@ impl Default for Game {
             toast: Some((Toast::Help, HELP_FRAMES)),
             last_sec: u32::MAX,
             sec_start: 0,
-            // 鱼朝右。两张换着画，尾巴一摆一摆。1、2、3 是身子、鳍、花纹，画的时候换成每条鱼的颜色。
+            // The fish face right. Two pictures alternate, so that the tail moves. 1, 2, and 3 are the body, fin, and
+            // stripe. The draw code changes them to the colors of each fish.
             fish: [
                 art(&["....ff.....", "ff.fbbsb...", "fbfbbbsbbb.", "fbbbbbsbbeb", "fbfbbbsbbb.", "ff..bbsb...", "....ff....."]),
                 art(&["....ff.....", ".f.fbbsb...", ".ffbbbsbbb.", ".fbbbbsbbeb", ".ffbbbsbbb.", ".f..bbsb...", "....ff....."]),
@@ -238,7 +242,8 @@ impl Game {
         vibeplay::save(SAVE, &[self.h12 as u8, self.theme as u8]);
     }
 
-    /// 走一帧：读过的按键、现在的时间。不在这里面调 `vibeplay::now()`，测试才能给任何时间。
+    /// Runs one frame. The caller has read the keys and gives the current time. This function does not call
+    /// `vibeplay::now()`, so that tests can give any time.
     pub fn step(&mut self, now: &Time) {
         self.t += 1;
         if now.second != self.last_sec {
@@ -266,7 +271,7 @@ impl Game {
         }
     }
 
-    /// 冒号这一帧亮不亮：每一秒的前半秒亮。
+    /// Is the colon on in this frame? It is on for the first half of each second.
     pub fn colon_on(&self) -> bool {
         self.t.wrapping_sub(self.sec_start) < 30
     }
@@ -278,17 +283,17 @@ impl Game {
         let f = &mut self.frame;
         f.clear(BG);
 
-        // 日期
+        // The date
         f.text_center(&FONT, 4, &date_line(now), TEXT);
 
-        // 大字
+        // The big digits
         let (digits, half) = clock(now.hour, now.minute, self.h12);
         for (d, x) in digits.iter().zip(DIGIT_X) {
             draw_digit(f, x, CLOCK_Y, *d);
         }
         f.rect(COLON_X, CLOCK_Y + 2 * PITCH, DOT, DOT, colon);
         f.rect(COLON_X, CLOCK_Y + 5 * PITCH, DOT, DOT, colon);
-        // 右边：上午下午在上，秒在下。
+        // The right side: AM or PM at the top, the seconds at the bottom.
         let right = DIGIT_X[3] + 5 * PITCH + 3;
         if let Some(h) = half {
             let s = match h {
@@ -303,7 +308,7 @@ impl Game {
         self.draw_toast();
     }
 
-    /// 时钟这一半照主题，鱼缸这一半照灯。
+    /// The clock half uses the theme, and the tank half uses the light.
     fn paint_palette(&mut self, lit: Light) {
         let p = &mut self.frame.palette;
         for (i, rgb) in THEMES[self.theme].colors.iter().enumerate() {
@@ -330,7 +335,7 @@ impl Game {
         for (i, rgb) in TANK {
             p[i as usize] = tint(rgb, lit);
         }
-        // 字的框不跟着灯变。
+        // The colors of the text box do not change with the light.
         p[BOX as usize] = [16, 20, 28];
         p[BOX_TEXT as usize] = [240, 240, 232];
         p[ZZZ as usize] = [200, 210, 255];
@@ -344,10 +349,11 @@ impl Game {
     fn draw_tank(&mut self, lit: Light) {
         let t = self.t as i32;
         let f = &mut self.frame;
-        // 玻璃和灯
+        // The glass and the lamp
         f.rect(TANK_L - 2, TANK_TOP - 4, TANK_R - TANK_L + 4, TANK_BOTTOM - TANK_TOP + 6, GLASS);
         f.rect(TANK_L - 2, TANK_TOP - 4, TANK_R - TANK_L + 4, 3, LAMP);
-        // 水：上浅下深，抖动过渡。白天、傍晚有几道斜着的光慢慢走。
+        // The water: light at the top and dark at the bottom, with dither between the bands. In the day and the
+        // evening, some slanted light rays move slowly.
         let h = SAND_TOP - TANK_TOP;
         for y in TANK_TOP..SAND_TOP {
             let v = (y - TANK_TOP) * 3 * 16 / h;
@@ -364,7 +370,7 @@ impl Game {
                 f.set(x, y, c);
             }
         }
-        // 沙子和小石子
+        // The sand and the pebbles
         for y in SAND_TOP..TANK_BOTTOM {
             for x in TANK_L..TANK_R {
                 let b = BAYER[(y & 3) as usize][(x & 3) as usize];
@@ -377,23 +383,23 @@ impl Game {
             let y = SAND_TOP + 3 + (i * 5) % 8;
             f.rect(x, y, 2, 1, PEBBLE);
         }
-        // 石头
+        // The rock
         let rock = Sprite::art(
             &["....hhhh....", "..hhrrrrhh..", ".hrrrrrrrrr.", "hrrrrrr..rrr", "rrrrrr....rr", "rrrrrrr..rrr"],
             &[('h', ROCK_HI), ('r', ROCK)],
         )
         .scaled(2);
         f.blit(&rock, 112, SAND_TOP - rock.h + 2, false);
-        // 左边的气泡石
+        // The air stone on the left
         f.rect(46, SAND_TOP - 1, 6, 3, ROCK);
         f.rect(47, SAND_TOP - 2, 4, 1, ROCK_HI);
 
-        // 水草：越往上摆得越多。
+        // The plants: they sway more near the top.
         for (x, height, phase) in [(22, 52, 0), (34, 36, 5), (70, 44, 9), (178, 58, 3), (196, 40, 11), (220, 48, 7)] {
             draw_plant(f, x, height, t / 10 + phase);
         }
 
-        // 气泡：从石头和左边冒出来。夜里只有一串。
+        // The bubbles: they come from the rock and from the left. At night there is only one stream.
         let streams: &[(i32, i32)] = if lit == Light::Night { &[(126, 5)] } else { &[(126, 9), (49, 7)] };
         for &(bx, speed) in streams {
             for k in 0..4 {
@@ -410,13 +416,13 @@ impl Game {
             }
         }
 
-        // 鱼
+        // The fish
         for (k, kind) in FISH.iter().enumerate() {
             let base = FISH0 + k as u8 * 3;
             let colors = [(1, base), (2, base + 1), (3, base + 2)];
             let ki = k as i32;
             if lit == Light::Night {
-                // 睡觉：停在沙子上面，慢慢浮一点，闭着眼。
+                // Asleep: they stay above the sand, float slowly up and down, and have their eyes closed.
                 let spr = self.fish[0].recolor(&colors).recolor(&[(EYE, base)]);
                 let x = [28, 84, 150, 190][k];
                 let y = SAND_TOP - 16 - ki % 2 * 8 + sin(t / 40 + ki * 4) / 4;
@@ -459,7 +465,7 @@ impl Game {
     }
 }
 
-/// 画一个点阵大字。None 只画暗的点。
+/// Draws one big dot-matrix digit. None draws only the unlit dots.
 fn draw_digit(f: &mut Frame, x: i32, y: i32, d: Option<u8>) {
     let blank = [""; 8];
     let rows = d.map_or(&blank, |d| &DIGITS[d as usize]);
@@ -472,7 +478,7 @@ fn draw_digit(f: &mut Frame, x: i32, y: i32, d: Option<u8>) {
     }
 }
 
-/// 一棵水草：两个像素宽的茎，隔几个像素左右各一片叶子。`phase` 走一圈是摆一下。
+/// One plant: a stem two pixels wide, with leaves left and right in turn. One cycle of `phase` is one sway.
 fn draw_plant(f: &mut Frame, x: i32, height: i32, phase: i32) {
     for h in 0..height {
         let dx = sin(phase - h / 8) * h / height / 2;
@@ -491,7 +497,7 @@ fn draw_plant(f: &mut Frame, x: i32, height: i32, phase: i32) {
     }
 }
 
-/// 鱼缸里的颜色跟着灯调：傍晚往暖色靠，夜里暗下来偏蓝。
+/// Changes the tank colors to match the light: warmer in the evening, darker and more blue at night.
 fn tint(rgb: [u8; 3], lit: Light) -> [u8; 3] {
     let [r, g, b] = rgb.map(|c| c as u32);
     match lit {

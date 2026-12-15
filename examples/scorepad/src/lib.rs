@@ -1,8 +1,10 @@
-//! 小 app《记分板》：聚会、打牌时记分。二到六个人，每人一个颜色、一个小图标。
+//! The app Score Pad: keeps score at parties and card games. Two to six players, each with a color and an icon.
 //!
-//! 上下给现在这个人加减一分，按住连着加，越按越快。左右选人，A 换下一个人，B 撤销上一次改的分。
-//! SELECT 掷骰子，START 开菜单（新的一局、几个人）。分一变就存，合盖、没电也不丢。
-//! 随机数自己写：同样的按键每次跑出来一样。
+//! Up and down change the score of the current player by one. Hold the key to repeat, faster and faster. Left and right
+//! select a player, A goes to the next player, and B undoes the last score change.
+//! SELECT rolls a die. START opens the menu (new game, number of players). Each score change is saved, so a closed lid
+//! or an empty battery does not lose it.
+//! The random numbers are our own: the same key presses always give the same run.
 
 mod art;
 #[cfg(test)]
@@ -14,47 +16,47 @@ use vibeplay::full::{key, lang, tone, Channel, Frame, Keys, Sprite, W};
 use vibeplay::FONT;
 
 const SAVE: &str = "scores";
-/// 分的上下限：牌局里能扣成负的。
+/// The limits of a score. Some card games have negative scores.
 const MIN_SCORE: i32 = -999;
 const MAX_SCORE: i32 = 9999;
-/// 撤销最多记多少步。
+/// How many steps undo keeps at most.
 const UNDO_MAX: usize = 100;
-/// 骰子转多少帧。转完以后结果留多久（帧）。
+/// How many frames the die rolls, and how many frames the result then stays.
 const ROLL: u32 = 48;
 const SHOW: u32 = 180;
-/// 骰子转的时候在第几帧换一面：越往后越慢。
+/// The frames where the rolling die changes its face: slower and slower.
 const ROLL_TICKS: [u32; 12] = [0, 3, 6, 9, 12, 15, 19, 23, 28, 33, 40, 47];
-/// 主画面上放人的那块：底下一行留给按键提示。
+/// The area of the main screen for the players. The line below it is for the key help.
 const AREA_Y: i32 = 2;
 const AREA_H: i32 = 142;
 const HINT_Y: i32 = 146;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
-    /// 第一次打开：选几个人。
+    /// The first start: select the number of players.
     Setup,
     Main,
     Menu,
-    /// 「新的一局」要再按一次 A。
+    /// "New game" needs a second press of A.
     Confirm,
 }
 
-/// 菜单里的三项。
+/// The three items in the menu.
 pub const MENU_NEW: usize = 0;
 pub const MENU_PLAYERS: usize = 1;
 pub const MENU_BACK: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Die {
-    /// 掷了多少帧。
+    /// How many frames since the roll started.
     pub t: u32,
-    /// 现在朝上的一面。
+    /// The face that shows now.
     pub face: u8,
-    /// 最后停在哪一面。
+    /// The face where the die stops.
     pub result: u8,
 }
 
-/// 撤销用的一步：哪个人，改之前是多少分。按住连加算一步。
+/// One undo step: the player, and the score before the change. One long press is one step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Change {
     pub player: usize,
@@ -65,21 +67,21 @@ pub struct Game {
     pub frame: Frame,
     pub keys: Keys,
     pub mode: Mode,
-    /// 几个人：2 到 6。
+    /// The number of players: 2 to 6.
     pub players: usize,
     pub scores: [i32; MAX_PLAYERS],
-    /// 现在轮到谁（0 起）。
+    /// The current player (from 0).
     pub cur: usize,
     pub undo: Vec<Change>,
-    /// 上或下按了几帧，0 是没按。
+    /// How many frames up or down has been held. 0 means not held.
     pub hold: u32,
-    /// 按着的是上（1）还是下（-1）。
+    /// The held key: up (1) or down (-1).
     hold_dir: i32,
-    /// 分变了还没存。
+    /// The score changed, and the app has not saved it yet.
     pub dirty: bool,
     pub die: Option<Die>,
     pub menu: usize,
-    /// 从打开起走了几帧。
+    /// How many frames since the app opened.
     pub t: u32,
     seed: u32,
     icons: [Sprite; MAX_PLAYERS],
@@ -115,8 +117,9 @@ impl Default for Game {
     }
 }
 
-/// 按住上或下的第 `held` 帧（第一帧是 1）要不要改一次分。
-/// 刚按下改一次；按住 24 帧以后每 8 帧一次，一秒半以后每 4 帧，三秒以后每 2 帧。
+/// If the score changes on frame `held` of a held up or down key (the first frame is 1).
+/// It changes once on the press. After 24 frames it repeats every 8 frames, after 1.5 seconds every 4 frames, and after
+/// 3 seconds every 2 frames.
 pub fn repeat_fires(held: u32) -> bool {
     const DELAY: u32 = 25;
     match held {
@@ -136,7 +139,7 @@ pub fn repeat_fires(held: u32) -> bool {
     }
 }
 
-/// 存档：「v1,几个人,轮到谁,六个人的分」。
+/// The save data: "v1,number of players,current player,the six scores".
 fn encode(players: usize, cur: usize, scores: &[i32; MAX_PLAYERS]) -> String {
     let s: Vec<String> = scores.iter().map(|v| v.to_string()).collect();
     format!("v1,{players},{cur},{}", s.join(","))
@@ -184,7 +187,7 @@ impl Game {
         self.dirty = false;
     }
 
-    /// 领先的人：分最高的，几个人一样高就都算。大家一样多时没有人领先。
+    /// The leaders: all players with the highest score. If all scores are equal, nobody leads.
     pub fn leaders(&self) -> Vec<usize> {
         let s = &self.scores[..self.players];
         let (hi, lo) = (*s.iter().max().unwrap(), *s.iter().min().unwrap());
@@ -202,7 +205,7 @@ impl Game {
             Mode::Menu => self.step_menu(),
             Mode::Confirm => self.step_confirm(),
         }
-        // 按住连加时不是每一步都存：松手存，按着时半秒存一次。
+        // A held key does not save on every change: the app saves on release, and every half second during the hold.
         if self.dirty && (self.hold == 0 || self.t.is_multiple_of(30)) {
             self.save();
         }
@@ -233,19 +236,19 @@ impl Game {
         if let Some(mut d) = self.die {
             d.t += 1;
             if d.t < ROLL {
-                // 转着的时候别的键都不管。换一面就嗒一声，最后一下停在结果上。
+                // Keys do nothing during the roll. Each new face makes a click, and the last one is the result.
                 if d.t == ROLL_TICKS[ROLL_TICKS.len() - 1] {
                     d.face = d.result;
                     chime();
                 } else if ROLL_TICKS.contains(&d.t) {
-                    // 加 0 到 4 再绕回来：每次都换成别的一面。
+                    // Add 0 to 4 and wrap around: the new face is always different.
                     d.face = (d.face + self.rand(5) as u8) % 6 + 1;
                     tone(Channel::Noise, 3000 + d.t * 40, 30, 40);
                 }
                 self.die = Some(d);
                 return;
             }
-            // 转完了：SELECT 再掷，别的键收起来（这一下不算），过一会儿自己收。
+            // The roll is complete. SELECT rolls again. Another key only closes the die. Later, it closes by itself.
             if !k.pressed(key::SELECT) {
                 self.die = if k.pressed(!0) || d.t > ROLL + SHOW { None } else { Some(d) };
                 return;
@@ -262,7 +265,7 @@ impl Game {
             self.roll();
             return;
         }
-        // 上下：加减分，按住连着来。
+        // Up and down: change the score. Hold to repeat.
         let dir = if k.held(key::UP) {
             1
         } else if k.held(key::DOWN) {
@@ -290,7 +293,7 @@ impl Game {
         }
     }
 
-    /// 给现在这个人改一分。`new_step` 是刚按下（撤销时算新的一步），按住连加的不是。
+    /// Changes the score of the current player by `d`. `new_step`: true for a new press (a new undo step), not a repeat.
     pub fn bump(&mut self, d: i32, new_step: bool) {
         let p = self.cur;
         let before = self.scores[p];
@@ -314,7 +317,7 @@ impl Game {
         tone(Channel::Square2, 740, 50, 30);
     }
 
-    /// 撤销上一次改的分，并且选回那个人。没得撤就响一下低的。
+    /// Undoes the last score change and selects that player again. If there is nothing to undo, plays a low tone.
     pub fn undo_last(&mut self) {
         while let Some(c) = self.undo.pop() {
             if c.player < self.players {
@@ -329,7 +332,8 @@ impl Game {
     }
 
     pub fn roll(&mut self) {
-        // 跟着第几帧掷的变：同样的按键掷出来一样，不同的时候按掷出来不一样。
+        // The seed changes with the frame of the roll: the same key presses give the same result, and a different time
+        // gives a different one.
         self.seed ^= self.t.wrapping_mul(2654435761);
         let result = self.rand(6) as u8 + 1;
         let face = self.rand(6) as u8 + 1;
@@ -384,7 +388,7 @@ impl Game {
         }
     }
 
-    /// 换几个人：留下的人分不变，新来的从 0 起。
+    /// Changes the number of players: players who stay keep their scores, and new ones start at 0.
     pub fn set_players(&mut self, n: usize) {
         let n = n.clamp(2, MAX_PLAYERS);
         for p in n..MAX_PLAYERS {
@@ -407,7 +411,7 @@ impl Game {
         }
     }
 
-    /// 新的一局：分都清零，从第一个人起。清零撤不回来，所以先问一次。
+    /// A new game: all scores go to zero, and the first player starts. You cannot undo this, so the app asks first.
     pub fn new_game(&mut self) {
         self.scores = [0; MAX_PLAYERS];
         self.cur = 0;
@@ -415,7 +419,7 @@ impl Game {
         self.save();
     }
 
-    // ------------------------------------------------------------ 画
+    // ------------------------------------------------------------ Drawing
 
     pub fn draw(&mut self) {
         self.frame.clear(BG);
@@ -452,7 +456,7 @@ impl Game {
         f.text_center(&FONT, HINT_Y + 1, s, GRAY);
     }
 
-    /// 每个人一张卡片：左上图标和颜色名，中间大大的分。
+    /// One card for each player: the icon and the color name at the top left, and the big score in the middle.
     pub fn cards(&self) -> Vec<(i32, i32, i32, i32)> {
         let n = self.players as i32;
         let (cols, rows) = match n {
@@ -467,7 +471,7 @@ impl Game {
         (0..n)
             .map(|i| {
                 let (r, c) = (i / cols, i % cols);
-                // 最后一排不满（5 个人）时放在中间。
+                // If the last row is not full (5 players), center it.
                 let in_row = (n - r * cols).min(cols);
                 let x0 = (W as i32 - (in_row * cw + (in_row - 1) * gap)) / 2;
                 (x0 + c * (cw + gap), AREA_Y + r * (ch + gap), cw, ch)
@@ -478,7 +482,7 @@ impl Game {
     fn draw_players(&mut self) {
         let leaders = self.leaders();
         let cards = self.cards();
-        // 大字放多大：能放下三位数的最大倍数，几张卡一样大。
+        // The scale of the big digits: the largest that fits three digits. All cards use the same scale.
         let (cw, ch) = (cards[0].2, cards[0].3);
         let k = (2..=5).rev().find(|&k| 18 * k <= cw - 16 && 8 * k <= ch - 26).unwrap_or(2);
         for (p, &(x, y, w, h)) in cards.iter().enumerate() {
@@ -492,7 +496,7 @@ impl Game {
                 f.rect(x, y, w, h, base);
                 f.rect(x + 1, y + 1, w - 2, h - 2, dark);
             }
-            // 图标和名字。
+            // The icon and the name.
             let icon = self.icons[p].recolor(&[(1, if on { WHITE } else { light })]);
             if on {
                 f.blit(&icon.recolor(&[(1, INK)]), x + 6, y + 6, false);
@@ -509,7 +513,8 @@ impl Game {
                 f.blit(&self.crown.recolor(&[(GOLD, INK), (GOLD_HI, INK)]), cx + 1, y + 6, false);
                 f.blit(&self.crown, cx, y + 5, false);
             }
-            // 分：数字的笔画在字格的第 2 到 9 行，放大后上面空着 2k，往上挪回来。
+            // The score: the digits use rows 2 to 9 of the character cell. After scaling, 2k pixels are empty above
+            // them, so move them up.
             let s = self.scores[p].to_string();
             let mut kk = k;
             while kk > 2 && FONT.width(&s) * kk > w - 16 {
@@ -534,7 +539,7 @@ impl Game {
         f.frame_rect(bx + 1, by + 1, bw - 2, bh - 2, DIM);
         let s = 36;
         let rolling = d.t < ROLL;
-        // 转着的时候上下跳、一边压扁，像在桌上翻。
+        // During the roll, the die jumps and becomes narrower, as if it tumbles on a table.
         let (dy, tilt) = if rolling {
             let i = ROLL_TICKS.iter().filter(|&&t| t <= d.t).count() as i32;
             let since = d.t as i32 - ROLL_TICKS[(i - 1).max(0) as usize] as i32;
@@ -575,7 +580,7 @@ impl Game {
             let on = i == self.menu;
             if on {
                 f.rect(x + 8, iy - 2, 134, 16, BASE + 1);
-                // 小三角指着选中的一项（字里没有 ▶）。
+                // A small triangle points at the selected item (the font has no triangle).
                 for i in 0..4 {
                     f.rect(x + 14 + i, iy + 2 + i, 1, 8 - 2 * i, WHITE);
                 }
@@ -599,7 +604,7 @@ impl Game {
         f.blit(&FONT.sprite(lang().pick("SCORE PAD", "记分板"), INK).scaled(2), tx + 2, 8, false);
         f.blit(&title, tx, 6, false);
         f.text_center(&FONT, 38, lang().pick("HOW MANY PLAYERS?", "几个人玩？"), WHITE);
-        // 大数字，两边是箭头。
+        // The big number, with an arrow on each side.
         let n = self.players;
         let big = FONT.sprite(&n.to_string(), WHITE).scaled(4);
         let bx = (W as i32 - big.w) / 2;
@@ -608,7 +613,7 @@ impl Game {
         let rc = if n < MAX_PLAYERS { WHITE } else { DIM };
         f.text(&FONT, bx - 26, 66, "←", lc);
         f.text(&FONT, bx + big.w + 14, 66, "→", rc);
-        // 每个人一个色块和图标。
+        // A color block and an icon for each player.
         let size = 26;
         let gap = 6;
         let total = n as i32 * size + (n as i32 - 1) * gap;
@@ -625,12 +630,12 @@ impl Game {
     }
 }
 
-/// 短短一声。
+/// A short beep.
 fn blip(hz: u32) {
     tone(Channel::Square1, hz, 40, 30);
 }
 
-/// 两个音往上走：开始、掷完。
+/// Two rising notes: for the start, and for the end of a roll.
 fn chime() {
     tone(Channel::Square2, 1320, 120, 35);
     tone(Channel::Triangle, 660, 160, 50);

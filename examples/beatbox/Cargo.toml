@@ -3,7 +3,7 @@ name = "beatbox"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
-description = "小 app《节拍盒》：八步的音序器，四行，调速度，存下节奏"
+description = "The app Beat Box: an 8-step sequencer with four rows and a tempo control. It saves your beat"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

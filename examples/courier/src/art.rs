@@ -1,11 +1,13 @@
-//! 调色板和精灵。全是自己画的字符画。
+//! The palette and the sprites. All of them are our own character art.
 //!
-//! 主角小邮差：深蓝帽子上一块金色徽章，浅蓝衬衫，斜挎一个棕色邮包，红鞋。
-//! 敌人：发条兵、罐头虫、乌鸦、刺海胆、烟囱里的煤球、关底的邮件大盗。
+//! The hero is a little courier: a dark blue cap with a gold badge, a light blue shirt, a brown mailbag across the body
+//! and red shoes.
+//! Enemies: the walker (a wind-up soldier), the can bug, the crow, the spiky (a sea urchin), the soot in the chimney
+//! and the mail thief at the end.
 
 use vibeplay::full::Sprite;
 
-// ---------- 调色板的格 ----------
+// ---------- Palette indexes ----------
 pub const SKY: u8 = 0;
 pub const INK: u8 = 1;
 pub const WHITE: u8 = 2;
@@ -50,7 +52,7 @@ pub const CREAM: u8 = 40;
 pub const TIN: u8 = 41;
 pub const TIN_HI: u8 = 42;
 pub const TIN_LO: u8 = 43;
-// 背景：每关换一组（看 `Theme`）。
+// Background: each level uses its own set (see `Theme`).
 pub const BG_FAR: u8 = 44;
 pub const BG_NEAR: u8 = 45;
 pub const BG_LIGHT: u8 = 46;
@@ -60,7 +62,7 @@ pub const CLOUD: u8 = 49;
 pub const CLOUD_LO: u8 = 50;
 pub const WATER: u8 = 51;
 pub const WATER_HI: u8 = 52;
-// 地面：每关换一组。
+// Ground: each level uses its own set.
 pub const GROUND: u8 = 53;
 pub const GROUND_HI: u8 = 54;
 pub const GROUND_LO: u8 = 55;
@@ -136,25 +138,27 @@ pub const PALETTE: [(u8, [u8; 3]); 62] = [
     (STEAM, [0xe8, 0xf0, 0xf8]),
 ];
 
-/// 一关的样子：天、远景、地面的颜色。画的时候改调色板里这几格。
+/// The look of a level: the colors of the sky, the far view and the ground. The draw code changes these palette
+/// indexes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Theme {
-    /// 白天的街道：蓝天、远处一排房子、灰色人行道。
+    /// A street by day: blue sky, a row of houses far away, a gray sidewalk.
     Street,
-    /// 下水道：黑底、蓝灰色的砖。
+    /// The sewers: black background, blue-gray bricks.
     Sewer,
-    /// 傍晚的屋顶：橙红的天、红瓦。
+    /// Rooftops at dusk: orange-red sky, red tiles.
     Roof,
-    /// 夜里的港口：深蓝的天、月亮、灯。
+    /// The harbor at night: dark blue sky, the moon, lights.
     Harbor,
-    /// 夜里的屋顶：紫色的天、星星。
+    /// Rooftops at night: purple sky, stars.
     NightRoof,
-    /// 钟楼里：灰石头、齿轮。
+    /// Inside the clock tower: gray stone, gears.
     Tower,
 }
 
 impl Theme {
-    /// 这几格换成什么颜色：天三层、远景两层、灯、云两层、水两层、地面五格、砖三格。
+    /// The new colors of these indexes: three sky layers, two far-view layers, the lights, two for clouds, two for
+    /// water, five for the ground, three for bricks.
     pub fn colors(self) -> [(u8, [u8; 3]); 18] {
         let c = |v: [u32; 18]| {
             let idx = [SKY, SKY2, SKY3, BG_FAR, BG_NEAR, BG_LIGHT, CLOUD, CLOUD_LO, WATER, WATER_HI, GROUND, GROUND_HI, GROUND_LO, TOP, TOP_HI, BRICK, BRICK_HI, BRICK_LO];
@@ -193,7 +197,7 @@ impl Theme {
     }
 }
 
-// ---------- 主角 ----------
+// ---------- The hero ----------
 
 pub const HERO_KEYS: [(char, u8); 13] = [
     ('c', CAP),
@@ -224,37 +228,37 @@ const HEAD: [&str; 8] = [
 
 const SMALL_BODY: [&str; 4] = ["......jjjjB.....", "....bjjjjBjs....", "...bbbjjBjjs....", "...bBbjBjjjj...."];
 const SMALL_LEGS: [[&str; 4]; 5] = [
-    // 站
+    // Stand
     ["....ppppppp.....", "....ppp..ppp....", "...fff....fff...", "...ffff...ffff.."],
-    // 走一
+    // Walk 1
     ["....ppppppp.....", "...ppp....pp....", "..fff......ff...", "..ff.......fff.."],
-    // 走二（两脚并拢）
+    // Walk 2 (feet together)
     ["....pppppp......", ".....pppp.......", ".....ffff.......", ".....fffff......"],
-    // 走三
+    // Walk 3
     ["....ppppppp.....", ".....pp.ppp.....", "....fff..fff....", "...fff....ff...."],
-    // 跳：一条腿收起来
+    // Jump: one leg is up
     ["....pppppppp....", "...pp....ppp....", "..ff.......fff..", "..f..........f.."],
 ];
 
-/// 把几段字符画的行接成一张。
+/// Joins some groups of character-art rows into one image.
 fn stack<'a>(parts: &[&[&'a str]]) -> Vec<&'a str> {
     parts.iter().flat_map(|p| p.iter().copied()).collect()
 }
 
-/// 小个子：站、走三张、跳、刹车。
+/// The small hero: stand, three walk frames, jump, skid.
 pub fn hero_small() -> Vec<Sprite> {
     let mut out = Vec::new();
     for legs in &SMALL_LEGS {
         let rows = stack(&[&HEAD, &SMALL_BODY, legs]);
         out.push(Sprite::art(&rows, &HERO_KEYS));
     }
-    // 跳的那张举起一只手。
+    // In the jump frame, one hand is up.
     let mut jump = stack(&[&HEAD, &SMALL_BODY, &SMALL_LEGS[4]]);
     jump[7] = ".....hsssssSS.ss";
     jump[8] = "......jjjjBjjs..";
     jump[9] = "....bjjjjBjj....";
     out[4] = Sprite::art(&jump, &HERO_KEYS);
-    // 刹车：身子往后仰，脚往前蹬。
+    // Skid: the body leans back and the feet push forward.
     let skid = stack(&[
         &HEAD,
         &["......jjjjB.....", "...sbjjjjBj.....", "...bbbjjBjj.....", "...bBbjBjjjj...."],
@@ -351,7 +355,7 @@ const BIG_LEGS: [[&str; 12]; 5] = [
     ],
 ];
 
-/// 大个子（16×32）：站、走三张、跳、刹车、蹲。
+/// The big hero (16x32): stand, three walk frames, jump, skid, crouch.
 pub fn hero_big() -> Vec<Sprite> {
     let mut out = Vec::new();
     for legs in &BIG_LEGS {
@@ -385,7 +389,7 @@ pub fn hero_big() -> Vec<Sprite> {
         skid[20 + i] = r;
     }
     out.push(Sprite::art(&skid, &HERO_KEYS));
-    // 蹲：头压低，身子缩成一团（还是 16×32，上面空着）。
+    // Crouch: the head is low and the body is compact (the image is still 16x32, with an empty top).
     let mut duck: Vec<&str> = vec!["................"; 10];
     duck.extend(stack(&[&HEAD, &["....bjjjjjjBs...", "...bbbjjjjBjs...", "...bBbjjjBjjj...", "...bbbpppppppp..", "...pppppppppppp.", "...ff.pppppp.ff.", "..fff........fff", "................"][..], &["................", "................"][..]]));
     duck.truncate(32);
@@ -393,7 +397,7 @@ pub fn hero_big() -> Vec<Sprite> {
     out
 }
 
-/// 倒下：正面，两手举起来，眼睛打叉。
+/// The hero is down: front view, both hands up, crosses for eyes.
 pub const HERO_DIE: [&str; 16] = [
     "................",
     "......ccccc.....",
@@ -413,9 +417,9 @@ pub const HERO_DIE: [&str; 16] = [
     "...fff....fff...",
 ];
 
-// ---------- 敌人（都朝左画，往右走时翻过来） ----------
+// ---------- Enemies (all face left; the draw code flips them when they go right) ----------
 
-/// 发条兵：高帽子，蓝外套，背上一把金钥匙。
+/// The walker, a wind-up soldier: a tall hat, a blue coat and a gold key on the back.
 pub const WALKER: [[&str; 16]; 2] = [
     [
         "......rrrr......",
@@ -457,7 +461,7 @@ pub const WALKER: [[&str; 16]; 2] = [
 pub const WALKER_FLAT: [&str; 6] = ["...rrrrrrrrrr...", "..kkkkkkkkkkkk..", "..ssksssssksss..", "..bbbbyybbbbbbg.", "..bbbbbbbbbbbbgg", "..kkkk....kkkk.."];
 pub const WALKER_KEYS: [(char, u8); 8] = [('r', RED), ('R', RED_HI), ('k', INK), ('s', SKIN), ('S', SKIN_LO), ('b', BLUE), ('y', GOLD), ('g', GOLD_HI)];
 
-/// 罐头虫：一只铁皮罐头，标签上两只眼睛，头上两根须，底下几条腿。
+/// The can bug: a tin can with two eyes on the label, two feelers on the head and some legs below.
 pub const CANBUG: [[&str; 16]; 2] = [
     [
         "...k......k.....",
@@ -496,7 +500,8 @@ pub const CANBUG: [[&str; 16]; 2] = [
         "....k.k..k.k....",
     ],
 ];
-/// 缩进罐头里：盖子扣上，没有腿。`peek` 那张露出眼睛（快出来了）。
+/// The bug is inside its can: the lid is closed and there are no legs. The `peek` frame shows the eyes (it comes out
+/// soon).
 pub const CAN: [[&str; 16]; 2] = [
     [
         "................",
@@ -537,7 +542,7 @@ pub const CAN: [[&str; 16]; 2] = [
 ];
 pub const CAN_KEYS: [(char, u8); 8] = [('k', INK), ('g', TIN_LO), ('G', TIN_HI), ('T', TIN), ('w', CREAM), ('r', RED), ('R', RED_HI), ('.', 0)];
 
-/// 乌鸦：两张，翅膀上、下。
+/// The crow: two frames, wings up and wings down.
 pub const CROW: [[&str; 16]; 2] = [
     [
         "........kk......",
@@ -578,7 +583,7 @@ pub const CROW: [[&str; 16]; 2] = [
 ];
 pub const CROW_KEYS: [(char, u8); 4] = [('k', NAVY), ('K', GRAY_LO), ('y', GOLD), ('r', RED)];
 
-/// 刺海胆：紫色的一团，一身白刺，踩不得。
+/// The spiky, a sea urchin: a purple ball with white spikes. The hero cannot stomp it.
 pub const SPIKY: [[&str; 16]; 2] = [
     [
         "......w..w......",
@@ -619,7 +624,7 @@ pub const SPIKY: [[&str; 16]; 2] = [
 ];
 pub const SPIKY_KEYS: [(char, u8); 5] = [('w', WHITE), ('p', PURPLE), ('P', PURPLE_HI), ('k', INK), ('o', ORANGE)];
 
-/// 煤球：黑乎乎一团，白眼睛，从烟囱里冒出来。
+/// The soot: a black ball with white eyes. It comes up out of a chimney.
 pub const SOOT: [[&str; 16]; 2] = [
     [
         "....k..k..k.....",
@@ -660,7 +665,8 @@ pub const SOOT: [[&str; 16]; 2] = [
 ];
 pub const SOOT_KEYS: [(char, u8); 3] = [('k', INK), ('w', WHITE), ('r', ORANGE)];
 
-/// 邮件大盗（32×32）：黑眼罩、条纹衫、背一只鼓鼓的麻袋。两张：站、跳起来扔信。
+/// The mail thief (32x32): a black eye mask, a striped shirt and a full sack on the back.
+/// Two frames: stand, and jump to throw a letter.
 pub const BOSS: [[&str; 32]; 2] = [
     [
         "................................",
@@ -733,9 +739,9 @@ pub const BOSS: [[&str; 32]; 2] = [
 ];
 pub const BOSS_KEYS: [(char, u8); 10] = [('k', INK), ('c', GRAY_LO), ('K', GRAY), ('s', SKIN), ('w', WHITE), ('h', SKIN_LO), ('n', WOOD_LO), ('N', WOOD), ('p', NAVY), ('f', RED)];
 
-// ---------- 道具 ----------
+// ---------- Items ----------
 
-/// 加急包裹：牛皮纸盒子，红丝带，两边一对小翅膀。
+/// The express parcel: a brown paper box with a red ribbon and a small wing on each side.
 pub const PARCEL: [&str; 16] = [
     "................",
     "................",
@@ -756,7 +762,7 @@ pub const PARCEL: [&str; 16] = [
 ];
 pub const PARCEL_KEYS: [(char, u8); 4] = [('w', WHITE), ('b', WOOD_HI), ('B', WOOD), ('r', RED)];
 
-/// 纸飞机：拿到以后能扔。
+/// The paper plane: the hero can throw planes after he gets it.
 pub const PLANE_ITEM: [&str; 16] = [
     "................",
     "................",
@@ -777,10 +783,11 @@ pub const PLANE_ITEM: [&str; 16] = [
 ];
 pub const PLANE_KEYS: [(char, u8); 3] = [('w', WHITE), ('k', INK), ('g', CLOUD_LO)];
 
-/// 扔出去的纸飞机：8×6。
+/// A thrown paper plane: 8x6.
 pub const PLANE_SHOT: [&str; 6] = ["......ww", "...wwwwk", "wwwwwwk.", "kkkkwk..", "..ggk...", "....k..."];
 
-/// 金邮票：齿边的金色邮票，中间一道闪电。拿到了一阵子谁也碰不了你。
+/// The gold stamp: a gold stamp with a toothed edge and a lightning bolt in the middle.
+/// After the hero gets it, nothing can hurt him for a while.
 pub const GOLD_STAMP: [&str; 16] = [
     ".y.y.y.y.y.y.y..",
     "yYYYYYYYYYYYYYy.",
@@ -801,7 +808,7 @@ pub const GOLD_STAMP: [&str; 16] = [
 ];
 pub const GOLD_KEYS: [(char, u8); 4] = [('y', GOLD_LO), ('Y', GOLD), ('g', GOLD_HI), ('W', WHITE)];
 
-/// 一封粉色的信，封口一颗红心：多一条命。
+/// A pink letter with a red heart as its seal: one more life.
 pub const LOVE: [&str; 16] = [
     "................",
     "................",
@@ -822,7 +829,7 @@ pub const LOVE: [&str; 16] = [
 ];
 pub const LOVE_KEYS: [(char, u8); 5] = [('k', RED_LO), ('p', PINK), ('P', WHITE), ('r', RED), ('R', RED_HI)];
 
-/// 邮票：三张，转起来（正面、侧一点、侧面）。12×14。
+/// The stamp: three frames that make it spin (front, partly turned, side). 12x14.
 pub const STAMP: [[&str; 14]; 3] = [
     [
         ".w.w.w.w.w..",
@@ -875,10 +882,10 @@ pub const STAMP: [[&str; 14]; 3] = [
 ];
 pub const STAMP_KEYS: [(char, u8); 3] = [('w', WHITE), ('b', BLUE), ('B', BLUE_HI)];
 
-/// 邮件大盗扔的信：8×6。
+/// A letter that the mail thief throws: 8x6.
 pub const LETTER: [&str; 6] = ["kkkkkkkk", "kwkwwkwk", "kwwkkwwk", "kwwwwwwk", "kwwwwwwk", "kkkkkkkk"];
 
-// ---------- 地图块 ----------
+// ---------- Map tiles ----------
 
 pub const TILE_KEYS: [(char, u8); 18] = [
     ('g', GROUND),
@@ -901,7 +908,7 @@ pub const TILE_KEYS: [(char, u8); 18] = [
     ('m', BRICK_LO),
 ];
 
-/// 地面最上面一格：人行道（每关换颜色）。
+/// The top tile of the ground: the sidewalk (each level changes its colors).
 pub const T_TOP: [&str; 16] = [
     "TTTTTTTTTTTTTTTT",
     "TttttttTTttttttt",
@@ -920,7 +927,7 @@ pub const T_TOP: [&str; 16] = [
     "ggggggdgggggggdg",
     "dddddddddddddddd",
 ];
-/// 地面下面的格。
+/// The ground tiles below the top tile.
 pub const T_FILL: [&str; 16] = [
     "ggggGgggggggGggg",
     "gggGggdggggGgggd",
@@ -939,7 +946,7 @@ pub const T_FILL: [&str; 16] = [
     "gggggggdgggggggd",
     "dddddddddddddddd",
 ];
-/// 旧木箱：大个子顶得碎。
+/// The old crate: the big hero can break it from below.
 pub const T_CRATE: [&str; 16] = [
     "kkkkkkkkkkkkkkkk",
     "kWWWWWWWWWWWWWlk",
@@ -958,7 +965,7 @@ pub const T_CRATE: [&str; 16] = [
     "klllllllllllllkk",
     "kkkkkkkkkkkkkkkk",
 ];
-/// 包裹箱：金色，上面印一个信封，顶了出东西。三张，信封一闪一闪。
+/// The mail box: gold, with an envelope on it. Bump it to get something. Three frames make the envelope flash.
 pub const T_MAIL: [[&str; 16]; 3] = [
     [
         "kkkkkkkkkkkkkkkk",
@@ -1015,7 +1022,7 @@ pub const T_MAIL: [[&str; 16]; 3] = [
         "kkkkkkkkkkkkkkkk",
     ],
 ];
-/// 顶空了的箱子。
+/// An empty box after a bump.
 pub const T_USED: [&str; 16] = [
     "kkkkkkkkkkkkkkkk",
     "kzzzzzzzzzzzzzzk",
@@ -1034,7 +1041,7 @@ pub const T_USED: [&str; 16] = [
     "kzzzzzzzzzzzzzzk",
     "kkkkkkkkkkkkkkkk",
 ];
-/// 石块：台阶。
+/// The stone block: for steps.
 pub const T_STONE: [&str; 16] = [
     "SSSSSSSSSSSSSSSz",
     "SSsssssssssssszz",
@@ -1053,7 +1060,7 @@ pub const T_STONE: [&str; 16] = [
     "SSsssssssssssszz",
     "Szzzzzzzzzzzzzzz",
 ];
-/// 烟囱：左顶、右顶、左身、右身。
+/// The chimney: top left, top right, body left, body right.
 pub const T_CHIMNEY: [[&str; 16]; 4] = [
     [
         "kkkkkkkkkkkkkkkk",
@@ -1128,7 +1135,7 @@ pub const T_CHIMNEY: [[&str; 16]; 4] = [
         "RRRRRRmRRRRmk...",
     ],
 ];
-/// 砖墙（下水道的顶、钟楼的墙）：实心，打不碎。
+/// The brick wall (the sewer ceiling, the clock tower walls): solid, and it does not break.
 pub const T_BRICK: [&str; 16] = [
     "RRRRRRRmRRRRRRRm",
     "RrrrrrrmRrrrrrrm",
@@ -1147,9 +1154,9 @@ pub const T_BRICK: [&str; 16] = [
     "rrrmRrrrrrrmRrrr",
     "mmmmmmmmmmmmmmmm",
 ];
-/// 会动的踏板：铁架子，16×8。
+/// The lift: an iron frame, 16x8.
 pub const T_LIFT: [&str; 8] = ["kkkkkkkkkkkkkkkk", "kSSSSSSSSSSSSSSk", "kszszszszszszszk", "kzzzzzzzzzzzzzzk", "k.k..k..k..k..kk", "kk....kk....kk.k", "k.k..k..k..k..kk", "kkkkkkkkkkkkkkkk"];
-/// 蒸汽口：地上一块铁格栅。
+/// The steam vent: an iron grate in the ground.
 pub const T_VENT: [&str; 16] = [
     "kkkkkkkkkkkkkkkk",
     "kSSSSSSSSSSSSSSk",

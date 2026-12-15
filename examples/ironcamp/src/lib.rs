@@ -1,12 +1,17 @@
-//! 游戏《铁壳守营》：俯视的坦克战。角色、地图、画面、声音都是自己做的。
+//! The game Iron Camp: a top-down tank battle. The characters, maps, graphics and sound are all our own work.
 //!
-//! 开一辆小坦克守住营地。敌车从上面三个口子出来，一关二十辆，打完过关。营地被打中，或者命用完，游戏结束。
-//! 砖墙一打一条，钢墙打不动（火力升满能打），水过不去，草丛挡住看不见，冰上会滑。
-//! 闪红光的敌车打中了掉道具：升火力、全屏炸、护盾、营地加钢、定住敌车。
-//! 十字键开，A 或 B 打，START 开始、暂停。
+//! Drive a small tank and guard the camp. Enemy tanks come from three gates at the top. A stage has twenty of them.
+//! Destroy them all to clear the stage. The game is over when a shot hits the camp or when you have no lives left.
+//! A shot removes one strip of a brick wall. Steel walls do not break (but full power breaks them). Tanks cannot cross
+//! water. Grass hides what is below it. Tanks slide on ice.
+//! An enemy tank that flashes red drops a bonus when you hit it: more power, a bomb for the whole field, a shield,
+//! steel around the camp, or a clock that stops the enemy tanks.
+//! The D-pad drives, A or B fires, START starts and pauses the game.
 //!
-//! 场地 160×160（20×20 个 8 像素的小格），右边 80 像素是记分板。砖墙按 4 像素一小块记，打掉一条是 16 像素宽、4 像素深。
-//! 只做了一号车。二号车的出生点、命和分数都留了位置（`players`），等系统能接第二个手柄再开。
+//! The field is 160x160 (20x20 cells of 8 pixels). The 80 pixels on the right are the score panel. The code keeps brick
+//! walls as small pieces of 4 pixels. One shot removes a strip 16 pixels wide and 4 pixels deep.
+//! There is only player 1 now. The start point, lives and score of player 2 have a place already (`players`). We will
+//! add player 2 when the system supports a second gamepad.
 
 mod levels;
 
@@ -15,33 +20,33 @@ use levels::{LEVELS, MIXES};
 use vibeplay::full::{key, lang, tone, tone_wav, Channel, Frame, Keys, Lang, Music, Song, Sprite, Track, W};
 use std::sync::Mutex;
 
-/// 场地多大（像素）。
+/// The size of the field (pixels).
 const FIELD: i32 = 160;
-/// 一个小格 8 像素，场地 20×20 格。
+/// One cell is 8 pixels. The field has 20x20 cells.
 const CELL: i32 = 8;
 const CELLS: usize = 20;
-/// 砖墙一小块 4 像素，场地 40×40 块。
+/// One small piece of brick wall is 4 pixels. The field has 40x40 pieces.
 const MINI: i32 = 4;
 const MINIS: usize = 40;
-/// 速度和位置的小数：16 份是一个像素。
+/// The fraction for speeds and positions: 16 units are one pixel.
 const SUB: i32 = 16;
-/// 一关几辆敌车，场上最多几辆。
+/// How many enemy tanks a stage has, and the maximum on the field at one time.
 #[cfg(test)]
 const PER_STAGE: usize = 20;
 const MAX_ALIVE: usize = 4;
-/// 第几辆敌车闪红光、带道具（从 0 数）。
+/// Which enemy tanks flash red and carry a bonus (from 0).
 const CARRIERS: [usize; 3] = [3, 10, 17];
-/// 营地的位置（左上角，像素）。
+/// The position of the camp (top left corner, pixels).
 const BASE: (i32, i32) = (72, 144);
-/// 敌车的三个出口，一号车、二号车的出生点。
+/// The three enemy gates, and the start points of player 1 and player 2.
 const GATES: [(i32, i32); 3] = [(0, 0), (72, 0), (144, 0)];
 const HOMES: [(i32, i32); 2] = [(48, 144), (96, 144)];
-/// 营地外面一圈砖的小格。
+/// The cells of the brick ring around the camp.
 const RING: [(usize, usize); 8] = [(8, 17), (9, 17), (10, 17), (11, 17), (8, 18), (8, 19), (11, 18), (11, 19)];
-/// 存档：开到第几关、最高分。
+/// The save data: the last unlocked stage and the high score.
 const SAVE: &str = "progress";
 
-// 调色板的格。
+// Palette indexes.
 const BG: u8 = 0;
 const INK: u8 = 1;
 const WHITE: u8 = 2;
@@ -132,14 +137,14 @@ const PALETTE: [(u8, [u8; 3]); 43] = [
     (SKYBLUE, [0x78, 0xc8, 0xf0]),
 ];
 
-// 坦克字符画里的四格是占位的，画的时候换成哪一种车的颜色。
+// These four indexes in the tank art are placeholders. The draw code replaces them with the colors of the tank kind.
 const T_BODY: u8 = 250;
 const T_HI: u8 = 251;
 const T_LO: u8 = 252;
 const T_ACC: u8 = 253;
 const TANK_KEYS: [(char, u8); 8] = [('t', TREAD), ('T', TREAD_HI), ('g', BARREL), ('k', INK), ('b', T_BODY), ('h', T_HI), ('d', T_LO), ('c', T_ACC)];
 
-/// 一号车：圆顶，前面一块装甲，橙色的边。
+/// The player 1 tank: a round turret, an armor plate in front, orange edges.
 const ART_PLAYER: [&str; 16] = [
     ".......gg.......",
     ".......gg.......",
@@ -158,7 +163,7 @@ const ART_PLAYER: [&str; 16] = [
     "tt............tt",
     "TT............TT",
 ];
-/// 普通敌车：方车身，圆炮塔。
+/// The basic enemy tank: a square body and a round turret.
 const ART_BASIC: [&str; 16] = [
     ".......gg.......",
     ".......gg.......",
@@ -177,7 +182,7 @@ const ART_BASIC: [&str; 16] = [
     "tt............tt",
     "TT............TT",
 ];
-/// 快车：尖头，车身窄。
+/// The fast tank: a pointed front and a narrow body.
 const ART_FAST: [&str; 16] = [
     "................",
     ".......gg.......",
@@ -196,7 +201,7 @@ const ART_FAST: [&str; 16] = [
     "TT............TT",
     "................",
 ];
-/// 炮车：粗炮管，方炮塔，子弹快。
+/// The power tank: a thick barrel, a square turret and fast shots.
 const ART_POWER: [&str; 16] = [
     "......gggg......",
     "......gggg......",
@@ -215,7 +220,7 @@ const ART_POWER: [&str; 16] = [
     "tt............tt",
     "TT............TT",
 ];
-/// 重甲车：宽履带，车身上一块块钢板，要打四下。
+/// The armor tank: wide tracks and steel plates on the body. It takes four hits.
 const ART_ARMOR: [&str; 16] = [
     ".......gg.......",
     ".......gg.......",
@@ -244,7 +249,7 @@ const ART_WATER: [[&str; 8]; 2] = [
 const ART_GRASS: [&str; 8] = ["lgLglgLg", "gLgglLgl", "Lglgg.gL", "glLgLglg", "gLg.gLgL", "LglgglLg", "glgLgLgl", "gLglLggL"];
 const ART_ICE: [&str; 8] = ["iiiiiiil", "iiiiilii", "iiiilii.", "iiiliiii", "iilii.ii", "ilii.iii", "liiiiiii", "iiiiiiii"];
 
-/// 营地：一顶帐篷，上面插一面旗。
+/// The camp: a tent with a flag on top.
 const ART_CAMP: [&str; 16] = [
     ".......kr.......",
     ".......krrrr....",
@@ -263,7 +268,7 @@ const ART_CAMP: [&str; 16] = [
     "kkkkkkkkkkkkkkkk",
     "................",
 ];
-/// 营地被打中：帐篷塌了，旗倒了。
+/// The camp after a hit: the tent and the flag are down.
 const ART_RUIN: [&str; 16] = [
     "................",
     "................",
@@ -283,9 +288,9 @@ const ART_RUIN: [&str; 16] = [
     "................",
 ];
 
-/// 道具，16×16，带一圈框。
+/// The bonuses, 16x16, with a frame.
 const ART_BONUS: [[&str; 16]; 5] = [
-    // 升火力：往上的箭头
+    // More power: an arrow that points up
     [
         "kkkkkkkkkkkkkkkk",
         "kwwwwwwwwwwwwwwk",
@@ -304,7 +309,7 @@ const ART_BONUS: [[&str; 16]; 5] = [
         "kwwwwwwwwwwwwwwk",
         "kkkkkkkkkkkkkkkk",
     ],
-    // 全屏炸：一颗炸弹
+    // Bomb for the whole field: a bomb
     [
         "kkkkkkkkkkkkkkkk",
         "kwwwwwwwwwwwwwwk",
@@ -323,7 +328,7 @@ const ART_BONUS: [[&str; 16]; 5] = [
         "kwwwwwwwwwwwwwwk",
         "kkkkkkkkkkkkkkkk",
     ],
-    // 护盾：一面盾
+    // Shield: a shield
     [
         "kkkkkkkkkkkkkkkk",
         "kwwwwwwwwwwwwwwk",
@@ -342,7 +347,7 @@ const ART_BONUS: [[&str; 16]; 5] = [
         "kwwwwwwwwwwwwwwk",
         "kkkkkkkkkkkkkkkk",
     ],
-    // 营地加钢：一把铲子插在钢墙上
+    // Steel around the camp: a shovel in a steel wall
     [
         "kkkkkkkkkkkkkkkk",
         "kwwwwwwwwwwwwwwk",
@@ -361,7 +366,7 @@ const ART_BONUS: [[&str; 16]; 5] = [
         "kwwwwwwwwwwwwwwk",
         "kkkkkkkkkkkkkkkk",
     ],
-    // 定住敌车：一只钟
+    // Stop the enemy tanks: a clock
     [
         "kkkkkkkkkkkkkkkk",
         "kwwwwwwwwwwwwwwk",
@@ -382,14 +387,14 @@ const ART_BONUS: [[&str; 16]; 5] = [
     ],
 ];
 
-/// 出车时闪的光，四张由小到大。
+/// The light that flashes where a tank appears: four frames, from small to large.
 const ART_SPARK: [[&str; 9]; 4] = [
     [".........", ".........", ".........", "....w....", "...www...", "....w....", ".........", ".........", "........."],
     [".........", ".........", "....w....", "....w....", "..wwwww..", "....w....", "....w....", ".........", "........."],
     ["....w....", "....w....", ".w..w..w.", "...www...", "wwwwwwwww", "...www...", ".w..w..w.", "....w....", "....w...."],
     ["w...w...w", ".w..w..w.", "..w.w.w..", "...www...", "wwwwwwwww", "...www...", "..w.w.w..", ".w..w..w.", "w...w...w"],
 ];
-/// 炸开：三张，越来越大。大的是放大两倍画。
+/// The explosion: three frames, larger each time. The large explosion also uses frames at twice the size.
 const ART_BOOM: [[&str; 16]; 3] = [
     [
         "................",
@@ -447,7 +452,7 @@ const ART_BOOM: [[&str; 16]; 3] = [
     ],
 ];
 const BOOM_KEYS: [(char, u8); 4] = [('w', WHITE), ('y', GOLD), ('o', ORANGE), ('f', FIRE)];
-/// 护盾：车外面一圈闪的线，两张换着画。
+/// The shield: a ring of flashing dots around the tank. The two frames alternate.
 const ART_SHIELD: [[&str; 16]; 2] = [
     [
         "w.w.w.w.w.w.w.w.",
@@ -487,7 +492,7 @@ const ART_SHIELD: [[&str; 16]; 2] = [
     ],
 ];
 const ART_SHOT: [&str; 4] = [".ww.", "wyyw", "wyyw", ".ww."];
-/// 记分板上的小车（还剩几辆敌车、几条命）和旗子（第几关）。
+/// The small tank on the score panel (enemy tanks left, lives left) and the flag (the stage number).
 const ART_ICON: [&str; 7] = ["...g...", "t.bgb.t", "tbbbbbt", "tbhkdbt", "tbbbbbt", "tbbbbbt", "t.....t"];
 const ART_FLAG: [&str; 10] = ["k.........", "krrrrrr...", "krrrrrrrr.", "krrrrrrr..", "krrrrrr...", "k.........", "k.........", "k.........", "k.........", "kkk......."];
 
@@ -516,7 +521,7 @@ impl Dir {
     }
 }
 
-/// 车的种类。速度是每帧走几份（16 份一个像素）。
+/// The kinds of tanks. The speed is in units per frame (16 units are one pixel).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Player,
@@ -552,7 +557,7 @@ impl Kind {
             Kind::Armor => 400,
         }
     }
-    /// 记分时的顺序：普通、快车、炮车、重甲。
+    /// The order in the tally: basic, fast, power, armor.
     fn slot(self) -> usize {
         match self {
             Kind::Player | Kind::Basic => 0,
@@ -573,7 +578,7 @@ impl Kind {
     const ENEMIES: [Kind; 4] = [Kind::Basic, Kind::Fast, Kind::Power, Kind::Armor];
 }
 
-/// 小格上是什么。砖墙另外按小块记。
+/// What a cell contains. Brick walls are separate, in small pieces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ground {
     Open,
@@ -594,7 +599,7 @@ pub enum Bonus {
 
 const BONUSES: [Bonus; 5] = [Bonus::Power, Bonus::Bomb, Bonus::Shield, Bonus::Shovel, Bonus::Clock];
 
-/// 一辆车。位置是左上角（像素），`acc` 攒着不够一个像素的那点。
+/// A tank. The position is the top left corner (pixels). `acc` keeps the part that is less than one pixel.
 #[derive(Debug, Clone)]
 pub struct Tank {
     pub id: u32,
@@ -604,21 +609,22 @@ pub struct Tank {
     pub dir: Dir,
     acc: i32,
     pub hp: u8,
-    /// 闪红光：打中了掉道具。
+    /// It flashes red: it drops a bonus when you hit it.
     pub carrier: bool,
-    /// 还在出车的光里：还有几帧。这时不挡路、不能打。
+    /// The tank is still in its start light: how many more frames. It does not block the way, cannot fire and takes no
+    /// hits.
     pub spawn: u32,
-    /// 护盾还有几帧。
+    /// How many more frames the shield works.
     pub shield: u32,
-    /// 火力：0 普通，1 子弹快，2 能连打两发，3 能打穿钢墙。
+    /// Power: 0 normal, 1 fast shots, 2 two shots at one time, 3 shots break steel walls.
     pub level: u8,
     moving: bool,
     anim: u8,
-    /// 敌车：再走几帧换方向。
+    /// For an enemy tank: how many more frames before it changes direction.
     turn: u32,
-    /// 一号车在冰上松了键，还要滑几帧。
+    /// For player 1 on ice with no key down: how many more frames it slides.
     slide: u32,
-    /// 被打中闪白，还有几帧。
+    /// It flashes white after a hit: how many more frames.
     flash: u32,
 }
 
@@ -643,7 +649,7 @@ pub struct Shot {
     pub owner: u32,
     pub from_player: bool,
     pub speed: i32,
-    /// 能打穿钢墙（火力升满）。
+    /// It can break steel walls (full power).
     pub pierce: bool,
     pub alive: bool,
 }
@@ -667,16 +673,16 @@ struct Popup {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Title,
-    /// 选关：上下换关，A 开始。
+    /// Stage select: up and down change the stage, A starts it.
     Select,
     Play,
-    /// 一关打完（或者输了）数分。
+    /// The stage is done (or lost): count the score.
     Tally,
     Over,
     AllClear,
 }
 
-/// 自己的随机数：每关从同一个数开始，同样的按键跑出来一样。
+/// Our own random numbers. Each stage starts from the same seed, so the same key presses always give the same result.
 #[derive(Debug, Clone)]
 struct Rng(u32);
 
@@ -694,7 +700,7 @@ impl Rng {
     }
 }
 
-/// 精灵：每种车四个方向、两张（履带一前一后）。
+/// The sprites: each tank kind has four directions with two frames each (the tracks move).
 struct Art {
     tanks: Vec<[[Sprite; 2]; 4]>,
     brick: Sprite,
@@ -714,9 +720,9 @@ struct Art {
     flag: Sprite,
 }
 
-/// 顺时针转一下（一号车画的是朝上的，别的方向转出来）。
+/// Turns a sprite clockwise by 90 degrees (the art points up, and this makes the other directions).
 fn rotate(s: &Sprite) -> Sprite {
-    // 新的宽是原来的高。新的 (x, y) 取原来的 (y, 高 - 1 - x)。
+    // The new width is the old height. The new (x, y) comes from the old (y, height - 1 - x).
     let mut px = vec![0; (s.w * s.h) as usize];
     for y in 0..s.w {
         for x in 0..s.h {
@@ -730,7 +736,7 @@ impl Art {
     fn new() -> Art {
         let tank = |rows: &[&str; 16]| -> [[Sprite; 2]; 4] {
             let a = Sprite::art(rows, &TANK_KEYS);
-            // 第二张：履带的深浅换一下，开起来像在转。
+            // The second frame: swap the dark and light parts of the tracks, so they seem to turn.
             let b = a.recolor(&[(TREAD, TREAD_HI), (TREAD_HI, TREAD)]);
             let mut out: Vec<[Sprite; 2]> = Vec::new();
             let (mut a, mut b) = (a, b);
@@ -765,7 +771,8 @@ impl Art {
     }
 }
 
-/// 车身换成哪一套颜色：一号车绿，敌车灰；重甲车按还剩几下换色；带道具的闪红。
+/// The colors of the tank body: green for player 1, gray for enemies. The color of the armor tank shows how many hits
+/// are left. A tank with a bonus flashes red.
 fn tank_colors(t: &Tank, tick: u32) -> [(u8, u8); 4] {
     let set = |b, h, d, c| [(T_BODY, b), (T_HI, h), (T_LO, d), (T_ACC, c)];
     if t.flash > 0 {
@@ -792,7 +799,8 @@ fn overlap(a: (i32, i32, i32, i32), b: (i32, i32, i32, i32)) -> bool {
     a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
 }
 
-/// 一段由自己生成的噪声，慢慢变小：炸开的声音。`tenths` 是长几个十分之一秒。
+/// Noise that the game makes itself. It fades out. It is the sound of an explosion. `tenths` is the length in tenths of
+/// a second.
 fn boom_wav(tenths: u32, seed: u32) -> Vec<u8> {
     let rate = 8000u32;
     let n = (rate * tenths / 10) as usize;
@@ -804,7 +812,7 @@ fn boom_wav(tenths: u32, seed: u32) -> Vec<u8> {
         s ^= s >> 17;
         s ^= s << 5;
         let noise = (s >> 16) as i32 % 0x8000 - 0x4000;
-        // 低一点的轰：噪声抹平一些。
+        // A lower rumble: make the noise smoother.
         low = (low * 3 + noise) / 4;
         let fade = (n - i) as i32 * 1000 / n as i32;
         let v = (low * fade / 1000 * 2).clamp(-32768, 32767) as i16;
@@ -827,7 +835,7 @@ fn boom_wav(tenths: u32, seed: u32) -> Vec<u8> {
     w
 }
 
-/// 开局的一小段：自己写的号角。
+/// The short music at the start of a stage: our own fanfare.
 fn fanfare() -> Song {
     let lead = Track::parse(Channel::Square1, 50, "G4 C5 E5 G5:2 r E5 F5 A5:2 G5:2 C6:4").unwrap();
     let bass = Track::parse(Channel::Triangle, 60, "C3:2 G2:2 C3:2 F2:2 G2:2 C3:4").unwrap();
@@ -855,19 +863,19 @@ pub struct Game {
     timer: u32,
     tick: u32,
     rng: Rng,
-    /// 第几关（从 0 数）。
+    /// The stage number (from 0).
     pub stage: usize,
-    /// 开到了第几关（从 0 数），存在存档里。
+    /// The last unlocked stage (from 0). It is in the save data.
     pub unlocked: usize,
     pub hi: u32,
-    /// 几个人玩。现在只有 1。
+    /// The number of players. It is always 1 now.
     players: usize,
     pub score: [u32; 2],
-    /// 还剩几条命（不算场上这条）。
+    /// How many lives are left (without the one on the field).
     pub lives: [u32; 2],
-    /// 一号车、二号车死了以后再出来还要等几帧。
+    /// How many frames player 1 and player 2 must wait before they come back.
     respawn: [u32; 2],
-    /// 下一次加命的分。
+    /// The score that gives the next life.
     next_life: [u32; 2],
     pub bricks: Vec<[bool; MINIS]>,
     pub ground: [[Ground; CELLS]; CELLS],
@@ -876,29 +884,29 @@ pub struct Game {
     pub shots: Vec<Shot>,
     booms: Vec<Boom>,
     popups: Vec<Popup>,
-    /// 场上的道具和它的位置。
+    /// The bonus on the field and its position.
     pub bonus: Option<(Bonus, i32, i32)>,
-    /// 还没出来的敌车。
+    /// The enemy tanks that did not come out yet.
     pub queue: Vec<Kind>,
     spawned: usize,
-    /// 这关打掉的：普通、快车、炮车、重甲。
+    /// The tanks destroyed in this stage: basic, fast, power, armor.
     pub killed: [u32; 4],
     spawn_timer: u32,
     gate: usize,
-    /// 敌车被定住还有几帧。
+    /// How many more frames the enemy tanks stay stopped.
     pub freeze: u32,
-    /// 营地外面那圈是钢的还有几帧。
+    /// How many more frames the ring around the camp stays steel.
     pub shovel: u32,
     ring_steel: bool,
-    /// 输了：从这时起数帧。
+    /// The game is lost: counts the frames from that moment.
     pub over: Option<u32>,
-    /// 打完了：从这时起数帧。
+    /// The stage is clear: counts the frames from that moment.
     clear: Option<u32>,
     paused: bool,
     next_id: u32,
-    /// 排着的短音：第几帧响、声道、频率、毫秒、音量。
+    /// Short notes in a queue: the start frame, channel, frequency, milliseconds and volume.
     jingle: Vec<(u32, Channel, u32, u32, u32)>,
-    /// 一号车上一帧按的方向：两个方向一起按时听后按的那个。
+    /// The last direction that player 1 pressed. When two directions are down, the later one wins.
     last_dir: Option<Dir>,
     boom_small: Vec<u8>,
     boom_big: Vec<u8>,
@@ -969,7 +977,8 @@ impl Default for Game {
 
 impl Game {
     fn save(&self) {
-        // 存不了（开发机上没给目录）也接着玩，只是下次从头。
+        // If the save fails (no data directory on a development computer), the game continues. The next run starts from
+        // the beginning.
         let _ = vibeplay::save(SAVE, format!("{},{}", self.unlocked, self.hi).as_bytes());
     }
 
@@ -977,7 +986,7 @@ impl Game {
         self.music.sfx(ch, hz, ms, vol);
     }
 
-    /// 几个音接着响：每个隔 `gap` 帧。
+    /// Some notes one after the other, with `gap` frames between them.
     fn arpeggio(&mut self, ch: Channel, notes: &[u32], gap: u32, vol: u32) {
         for (i, hz) in notes.iter().enumerate() {
             self.jingle.push((self.tick + i as u32 * gap, ch, *hz, gap * 1000 / 60 + 20, vol));
@@ -993,7 +1002,7 @@ impl Game {
         }
     }
 
-    // ---------- 地图 ----------
+    // ---------- Map ----------
 
     fn set_brick_cell(&mut self, cx: usize, cy: usize, on: bool) {
         for my in cy * 2..cy * 2 + 2 {
@@ -1003,7 +1012,7 @@ impl Game {
         }
     }
 
-    /// 读第 `i` 关的地图，盖上营地和它外面一圈砖。
+    /// Loads the map of stage `i`, then puts the camp and its brick ring on it.
     pub fn load_map(&mut self, i: usize) {
         self.bricks = vec![[false; MINIS]; MINIS];
         self.ground = [[Ground::Open; CELLS]; CELLS];
@@ -1034,7 +1043,7 @@ impl Game {
                 }
             }
         }
-        // 营地那块清空，外面一圈砖。
+        // Clear the camp area and put a ring of bricks around it.
         for cy in 17..20 {
             for cx in 8..12 {
                 self.ground[cy][cx] = Ground::Open;
@@ -1047,7 +1056,7 @@ impl Game {
         self.ring_steel = false;
     }
 
-    /// 营地外面那圈：换成钢墙，或者换回整块的砖。
+    /// The ring around the camp: change it to steel walls, or back to full bricks.
     fn set_ring(&mut self, steel: bool) {
         if steel == self.ring_steel {
             return;
@@ -1071,7 +1080,7 @@ impl Game {
         self.ground[(y / CELL) as usize][(x / CELL) as usize]
     }
 
-    /// 这块地方车开不进去：出了场地、有砖、钢、水，或者是营地。
+    /// A tank cannot go into this area: it is out of the field, has bricks, steel or water, or is the camp.
     pub fn blocked(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
         if x < 0 || y < 0 || x + w > FIELD || y + h > FIELD {
             return true;
@@ -1093,14 +1102,14 @@ impl Game {
         overlap((x, y, w, h), (BASE.0, BASE.1, 16, 16))
     }
 
-    // ---------- 开局 ----------
+    // ---------- Start a game ----------
 
     fn start_stage(&mut self) {
         self.mode = Mode::Play;
         self.timer = 0;
         self.load_map(self.stage);
         self.rng = Rng(0x2468_ace1 ^ (self.stage as u32).wrapping_mul(0x9e37_79b9));
-        // 二十辆车排好次序：按配比放进去再打乱。
+        // Set the order of the twenty tanks: add each kind by its count, then shuffle.
         let mix = MIXES[self.stage];
         let mut q: Vec<Kind> = Vec::new();
         for (k, n) in Kind::ENEMIES.iter().zip(mix) {
@@ -1110,7 +1119,7 @@ impl Game {
             let j = self.rng.below(i as u32 + 1) as usize;
             q.swap(i, j);
         }
-        // 后出来的先取：倒过来放，pop 取的就是第一辆。
+        // `pop` takes from the end, so reverse the list. Then `pop` gives the first tank first.
         q.reverse();
         self.queue = q;
         self.spawned = 0;
@@ -1135,7 +1144,7 @@ impl Game {
         self.music.play(fanfare());
     }
 
-    /// 新开一局：分数、命清零，火力从头来。
+    /// Starts a new game: resets the score, the lives and the power.
     fn new_game(&mut self) {
         self.score = [0; 2];
         self.lives = [2; 2];
@@ -1146,7 +1155,7 @@ impl Game {
     fn spawn_player(&mut self, p: usize) {
         let mut t = Tank::new(p as u32, Kind::Player, HOMES[p]);
         t.shield = 180;
-        // 过关时火力留着：带到下一关。
+        // Keep the power after a stage is clear: it goes to the next stage.
         if let Some(old) = self.tanks.iter().find(|o| o.id == p as u32) {
             t.level = old.level;
         }
@@ -1162,7 +1171,7 @@ impl Game {
         self.tanks.iter().filter(|t| !t.is_player()).count()
     }
 
-    // ---------- 一帧 ----------
+    // ---------- One frame ----------
 
     pub fn step(&mut self) {
         self.tick += 1;
@@ -1196,7 +1205,7 @@ impl Game {
             }
             Mode::Play => self.play(),
             Mode::Tally => {
-                // 一行一行出来，全出来以后按 A 或等一会儿。
+                // The rows appear one by one. After the last row, press A or wait a while.
                 let rows = 5;
                 if self.timer.is_multiple_of(30) && self.timer / 30 <= rows {
                     self.sfx(Channel::Square2, 1200, 30, 30);
@@ -1248,7 +1257,7 @@ impl Game {
         self.freeze = self.freeze.saturating_sub(1);
         if self.shovel > 0 {
             self.shovel -= 1;
-            // 快到时间了闪：钢、砖换着来。
+            // Near the end it flashes: steel and bricks alternate.
             let steel = self.shovel > 0 && (self.shovel > 180 || (self.shovel / 16).is_multiple_of(2));
             self.set_ring(steel);
         }
@@ -1273,7 +1282,7 @@ impl Game {
             p.t < 50
         });
         self.engine();
-        // 输了：「游戏结束」从下面升上来，过一会儿数分。
+        // The game is lost: the "GAME OVER" text comes up from below. The tally starts after a while.
         if let Some(t) = self.over.as_mut() {
             *t += 1;
             if *t > 200 {
@@ -1292,7 +1301,8 @@ impl Game {
         }
     }
 
-    /// 发动机：开着和停着两种低音，在三角波上。开局的号角响着时不发。
+    /// The engine: one low sound to drive and one to stand, on the triangle wave. It is silent during the start
+    /// fanfare.
     fn engine(&mut self) {
         if self.music.playing() || !self.tick.is_multiple_of(6) || self.over.is_some() {
             return;
@@ -1307,7 +1317,7 @@ impl Game {
         if self.queue.is_empty() || self.enemies_alive() >= MAX_ALIVE || self.spawn_timer > 0 {
             return;
         }
-        // 三个口子轮着出；口子上有车就等下一帧。
+        // The three gates take turns. If a tank is at the gate, wait for the next frame.
         let at = GATES[self.gate];
         if self.tanks.iter().any(|t| overlap((t.x, t.y, 16, 16), (at.0, at.1, 16, 16))) {
             return;
@@ -1323,7 +1333,8 @@ impl Game {
         self.spawn_timer = 190u32.saturating_sub(self.stage as u32 * 5).max(60);
     }
 
-    /// 车 `i` 想往 `dir` 开 `speed` 份。转弯时顺着原来的方向对齐到 8 像素，好钻进路口。回开没开动。
+    /// Tank `i` tries to move `speed` units in `dir`. On a turn, it aligns to 8 pixels along the old direction, so it
+    /// can enter a gap easily. Returns whether it moved.
     fn drive(&mut self, i: usize, dir: Dir, speed: i32) -> bool {
         let t = &self.tanks[i];
         let (mut x, mut y) = (t.x, t.y);
@@ -1362,7 +1373,8 @@ impl Game {
         moved
     }
 
-    /// 别的车挡在 (x, y) 上。本来就叠着的不算（出车时叠上了，让它能开出来）。
+    /// Another tank blocks (x, y). Tanks that overlap already do not count (this can happen at a start point, and they
+    /// must be able to drive apart).
     fn tank_in_way(&self, i: usize, x: i32, y: i32) -> bool {
         let me = &self.tanks[i];
         self.tanks.iter().enumerate().any(|(j, o)| {
@@ -1383,7 +1395,7 @@ impl Game {
             self.tanks[i].moving = false;
             return;
         }
-        // 方向：几个一起按时听后按下的那个。
+        // Direction: when more than one is down, use the one pressed last.
         let k = &self.keys;
         let all = [(key::UP, Dir::Up), (key::DOWN, Dir::Down), (key::LEFT, Dir::Left), (key::RIGHT, Dir::Right)];
         if let Some(&(_, d)) = all.iter().find(|(b, _)| k.pressed(*b)) {
@@ -1437,7 +1449,7 @@ impl Game {
             let t = &mut self.tanks[i];
             t.turn = t.turn.saturating_sub(1);
             if !moved || t.turn == 0 {
-                // 撞了墙有时先打一发（打穿砖墙），再换方向。
+                // At a wall, sometimes fire first (to break bricks), then change direction.
                 if !moved && self.rng.below(3) == 0 {
                     self.fire(i);
                 }
@@ -1447,7 +1459,7 @@ impl Game {
                 t.dir = d;
                 t.turn = turn;
             }
-            // 隔一会儿打一发：后面的关打得勤，炮车更勤。
+            // Fire from time to time: more often in later stages, and more often for the power tank.
             let rate = 70u32.saturating_sub(self.stage as u32 * 2).max(28) / if kind == Kind::Power { 2 } else { 1 };
             if self.rng.below(rate) == 0 {
                 self.fire(i);
@@ -1455,7 +1467,8 @@ impl Game {
         }
     }
 
-    /// 敌车换个方向：后面的关更常朝营地或一号车开，别的时候多往下走。
+    /// Picks a new direction for an enemy tank. In later stages it goes to the camp or to player 1 more often. At other
+    /// times it mostly goes down.
     fn pick_dir(&mut self, i: usize) -> Dir {
         let (x, y) = (self.tanks[i].x, self.tanks[i].y);
         let aim = 20 + self.stage as u32 * 2;
@@ -1486,7 +1499,7 @@ impl Game {
         }
     }
 
-    /// 车 `i` 打一发。一号车火力 2 以上能同时有两发在飞，别的车一发。
+    /// Tank `i` fires. Player 1 can have two shots in the air at power 2 or more. All other tanks can have one.
     fn fire(&mut self, i: usize) {
         let t = &self.tanks[i];
         if !t.active() {
@@ -1528,7 +1541,7 @@ impl Game {
                 self.hit(s);
             }
         }
-        // 两发对着撞上：一号车的和敌车的，一起没了。
+        // Two shots meet: if one is from player 1 and one is from an enemy, both disappear.
         for a in 0..shots.len() {
             for b in a + 1..shots.len() {
                 if shots[a].alive && shots[b].alive && shots[a].from_player != shots[b].from_player && overlap((shots[a].x - 1, shots[a].y - 1, 6, 6), (shots[b].x, shots[b].y, 4, 4)) {
@@ -1538,12 +1551,12 @@ impl Game {
             }
         }
         shots.retain(|s| s.alive);
-        // 打的时候可能又打了新的（没有这种情况，留着稳妥）。
+        // New shots could appear during the move (this does not happen now; we keep this to be safe).
         shots.append(&mut self.shots);
         self.shots = shots;
     }
 
-    /// 子弹走了一个像素以后看撞了什么。
+    /// Checks what a shot hits after it moves one pixel.
     fn hit(&mut self, s: &mut Shot) {
         let rect = (s.x, s.y, 4, 4);
         if s.x < 0 || s.y < 0 || s.x + 4 > FIELD || s.y + 4 > FIELD {
@@ -1581,7 +1594,8 @@ impl Game {
                 }
                 return;
             }
-            // 一号车打二号车：双人时定住一会儿（等双人做）。敌车的子弹穿过敌车。
+            // Player 1 hits player 2: in a two-player game this will stop player 2 for a while (not done yet).
+            // Enemy shots go through enemy tanks.
         }
     }
 
@@ -1603,7 +1617,8 @@ impl Game {
         false
     }
 
-    /// 子弹撞墙：前面那排砖打掉 16 像素宽一条（子弹在中间）；火力满的连钢墙一起打掉。
+    /// A shot hits a wall: it removes a strip of bricks 16 pixels wide in front of it (the shot is in the middle).
+    /// At full power it also removes steel walls.
     fn break_wall(&mut self, s: &Shot) {
         let (cx, cy) = (s.x + 2, s.y + 2);
         let front = match s.dir {
@@ -1652,7 +1667,7 @@ impl Game {
         }
     }
 
-    /// 一号车的子弹打中敌车 `i`。
+    /// A shot from player 1 hits enemy tank `i`.
     fn damage(&mut self, i: usize) {
         let t = &mut self.tanks[i];
         if t.carrier {
@@ -1707,7 +1722,7 @@ impl Game {
 
     fn drop_bonus(&mut self) {
         let kind = BONUSES[self.rng.below(BONUSES.len() as u32) as usize];
-        // 找个地方：营地附近不放。
+        // Find a place, but not near the camp.
         let mut at = (0, 0);
         for _ in 0..20 {
             let (x, y) = (self.rng.below(19) as i32 * CELL, self.rng.below(17) as i32 * CELL);
@@ -1731,7 +1746,7 @@ impl Game {
         self.arpeggio(Channel::Square1, &[523, 659, 784, 1047, 1319], 3, 45);
     }
 
-    /// 道具起作用。`i` 是捡到的那辆一号车。
+    /// Applies a bonus. `i` is the player tank that took it.
     pub fn apply(&mut self, kind: Bonus, i: usize) {
         match kind {
             Bonus::Power => {
@@ -1739,7 +1754,7 @@ impl Game {
                 t.level = (t.level + 1).min(3);
             }
             Bonus::Bomb => {
-                // 场上的敌车全炸了，不算分。
+                // Destroy all enemy tanks on the field. This gives no score.
                 let gone: Vec<Tank> = self.tanks.iter().filter(|t| !t.is_player() && t.active()).cloned().collect();
                 self.tanks.retain(|t| t.is_player() || !t.active());
                 for t in gone {
@@ -1757,7 +1772,7 @@ impl Game {
         }
     }
 
-    // ---------- 画 ----------
+    // ---------- Draw ----------
 
     fn draw(&mut self) {
         let f = &mut self.frame;
@@ -1776,7 +1791,7 @@ impl Game {
                     f.text(&FONT, 80 - w / 2, 74, s, GOLD);
                 }
                 if let Some(t) = self.over {
-                    // 「游戏结束」从场地下面升到中间。
+                    // The "GAME OVER" text comes up from the bottom of the field to the middle.
                     let y = (160 - t as i32).max(72);
                     let s = lang().pick("GAME OVER", "游戏结束");
                     let w = FONT.width(s);
@@ -1802,7 +1817,8 @@ impl Game {
         }
     }
 
-    /// 画砖墙的一小块（4×4）：取砖的精灵里对应的那个角，墙纹对得上。
+    /// Draws one small piece of a brick wall (4x4). It uses the matching corner of the brick sprite, so the pattern
+    /// fits.
     fn brick_mini(f: &mut Frame, s: &Sprite, mx: usize, my: usize) {
         let (sx, sy) = ((mx as i32 % 2) * MINI, (my as i32 % 2) * MINI);
         let (x, y) = (mx as i32 * MINI, my as i32 * MINI);
@@ -1842,7 +1858,7 @@ impl Game {
         f.blit(if self.base_alive { &a.camp } else { &a.ruin }, BASE.0, BASE.1, false);
         for t in &self.tanks {
             if !t.active() {
-                // 出车的光：四张来回闪。
+                // The start light: the four frames go forward and back.
                 let k = [0, 1, 2, 3, 2, 1][((48 - t.spawn) / 4) as usize % 6];
                 f.blit(&a.spark[k], t.x + 4, t.y + 4, false);
                 continue;
@@ -1901,7 +1917,7 @@ impl Game {
         }
     }
 
-    /// 右边的记分板：还剩几辆敌车、几条命、火力、第几关、分数。
+    /// The score panel on the right: enemy tanks left, lives left, power, stage number and score.
     fn draw_panel(&mut self) {
         let level = self.player(0).map(|p| p.level).unwrap_or(0);
         let f = &mut self.frame;
@@ -1909,7 +1925,7 @@ impl Game {
         let x0 = FIELD;
         f.rect(x0, 0, W as i32 - x0, 160, PANEL);
         f.rect(x0, 0, 1, 160, PANEL_LO);
-        // 还没出来的敌车，四列。
+        // The enemy tanks that did not come out yet, in four columns.
         for i in 0..self.queue.len() {
             let (cx, cy) = (x0 + 10 + (i as i32 % 4) * 9, 6 + (i as i32 / 4) * 9);
             f.blit(&a.icon, cx, cy, false);
@@ -1935,7 +1951,7 @@ impl Game {
         let shade = FONT.sprite(name, R_LO).scaled(3);
         let f = &mut self.frame;
         let a = &self.art;
-        // 底下一排砖，两边一辆一号车、一辆敌车对着。
+        // Bricks along the bottom. Above them, a player 1 tank and an enemy tank face each other.
         for x in (0..W as i32).step_by(8) {
             f.blit(&a.brick, x, 136, false);
             f.blit(&a.brick, x, 144, false);
@@ -1958,7 +1974,7 @@ impl Game {
         f.rect(0, 0, W as i32, 160, PANEL_LO);
         let title = FONT.sprite(&stage_line(self.stage), WHITE).scaled(2);
         f.blit(&title, (W as i32 - title.w) / 2, 14, false);
-        // 这一关的地图缩小看：一个小格画成 3 像素。
+        // A small view of the map of this stage: one cell is 3 pixels.
         let (ox, oy) = (90, 50);
         f.rect(ox - 2, oy - 2, 64, 64, INK);
         let lv = LEVELS[self.stage];
@@ -2010,7 +2026,7 @@ impl Game {
         }
         if shown >= 5 {
             f.rect(40, 116, 160, 1, WHITE);
-            // 英文的「TOTAL」写在数前面，数和上面几行对齐。
+            // In English, "TOTAL" comes before the number, so the number aligns with the rows above.
             match lang() {
                 Lang::En => f.text(&FONT, 68, 122, &format!("TOTAL {total:>2}"), WHITE),
                 Lang::Zh => f.text(&FONT, 104, 122, &format!("{total:>2} 辆"), WHITE),
@@ -2021,12 +2037,12 @@ impl Game {
     }
 }
 
-/// 「第几关」一行，按系统语言出。
+/// The "STAGE n" line in the system language.
 fn stage_line(stage: usize) -> String {
     lang().pick(format!("STAGE {}", stage + 1), format!("第 {} 关", stage + 1))
 }
 
-/// 「最高分」一行，按系统语言出。
+/// The high score line in the system language.
 fn hi_line(hi: u32) -> String {
     lang().pick(format!("HI {hi}"), format!("最高 {hi}"))
 }

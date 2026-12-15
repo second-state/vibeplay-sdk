@@ -1,14 +1,14 @@
-# 游戏《铁壳守营》：俯视的坦克战。
+# The game Iron Camp: a top-down tank battle.
 [app]
 name        = "ironcamp"
 title       = "Iron Camp"
 title_zh    = "铁壳守营"
 description    = "Top-down tank battle. Brick walls break, steel walls do not. Twenty enemy tanks per stage, twenty stages."
-description_zh = "开小坦克守营地：砖墙打得碎，钢墙打不动，一关二十辆敌车，二十关"   # 集市上的介绍
+description_zh = "开小坦克守营地：砖墙打得碎，钢墙打不动，一关二十辆敌车，二十关"   # The description in the Market
 langs          = ["en", "zh"]
 version     = "0.1.1"
 command     = "bin/ironcamp.cwasm"
 screen      = "full"
-cover       = "assets/cover.png"   # 家上的封面：tools/game-covers.py 画的，96×80
+cover       = "assets/cover.png"   # The cover on the home screen: drawn by tools/game-covers.py, 96x80
 rate_hz     = 60
 memory_mb   = 16

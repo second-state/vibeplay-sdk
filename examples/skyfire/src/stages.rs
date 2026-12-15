@@ -1,20 +1,20 @@
-//! 四关：地图（按格子生成）和敌人出场的脚本。
+//! The four stages: the maps (code makes them cell by cell) and the scripts that bring in the enemies.
 //!
-//! 画面往上飞，地图从最下面一行往上卷。脚本一行一条：「卷过几像素 敌人 横坐标 几架」。
-//! 卷到顶就停，大怪出来。
+//! The player flies up, and the map scrolls from its bottom row. One script line is one entry:
+//! "pixels scrolled, enemy, x position, count". At the top, the map stops and the boss appears.
 
 use crate::art::*;
 use vibeplay::full::{lang, TileMap};
 
-/// 地图多少行（一行 16 像素）。卷完要 (行数 × 16 − 160) × 2 帧，约 85 秒。
+/// The rows in the map (16 pixels each). A full scroll takes (rows × 16 - 160) × 2 frames, about 85 seconds.
 pub const ROWS: i32 = 170;
 pub const COLS: i32 = 15;
 
 pub struct StageInfo {
     pub name: &'static str,
-    /// 英文的关名。
+    /// The English name of the stage.
     pub name_en: &'static str,
-    /// 地图块后面露出来的底色。
+    /// The base color that shows behind the map tiles.
     pub base: u8,
     pub script: &'static str,
 }
@@ -27,13 +27,13 @@ pub const STAGES: [StageInfo; 4] = [
 ];
 
 impl StageInfo {
-    /// 按系统语言出的关名。
+    /// The stage name in the system language.
     pub fn label(&self) -> &'static str {
         lang().pick(self.name_en, self.name)
     }
 }
 
-/// 一种敌人。
+/// One type of enemy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Dart,
@@ -45,7 +45,8 @@ pub enum Kind {
     Turret,
 }
 
-/// 脚本的一条：卷过 `at` 像素时，在横坐标 `x` 出 `n` 架。飞的一架接一架，隔 16 帧；地面炮台一起出。
+/// One script entry: after `at` pixels of scroll, `n` enemies appear at x position `x`. Flying enemies come one after
+/// another, 16 frames apart. Ground turrets come together.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Wave {
     pub at: i32,
@@ -62,7 +63,7 @@ pub fn parse(script: &str) -> Result<Vec<Wave>, String> {
             continue;
         }
         let w: Vec<&str> = line.split_whitespace().collect();
-        let bad = || format!("第 {} 行：{line}", i + 1);
+        let bad = || format!("line {}: {line}", i + 1);
         if w.len() != 4 {
             return Err(bad());
         }
@@ -83,7 +84,7 @@ pub fn parse(script: &str) -> Result<Vec<Wave>, String> {
     Ok(out)
 }
 
-/// 0..1000 的平滑噪声：格子 (x, y) 附近的几个随机数插起来。同样的数每次一样。
+/// Smooth noise, 0..1000: interpolates random numbers near cell (x, y). The same input gives the same result.
 fn noise(stage: usize, x: i32, y: i32, scale: i32) -> i32 {
     let h = |gx: i32, gy: i32| -> i32 {
         let mut v = (gx as u32).wrapping_mul(374761393) ^ (gy as u32).wrapping_mul(668265263) ^ (stage as u32).wrapping_mul(2246822519);
@@ -97,7 +98,7 @@ fn noise(stage: usize, x: i32, y: i32, scale: i32) -> i32 {
     (top * (scale - fy) + bot * fy) / (scale * scale)
 }
 
-/// 生成一关的地图。格子的值是 `art::tiles(stage)` 的下标。
+/// Makes the map of one stage. The cell values are indexes into `art::tiles(stage)`.
 pub fn map(stage: usize) -> TileMap {
     let mut m = TileMap::new(COLS, ROWS, 16);
     for y in 0..ROWS {
@@ -105,7 +106,7 @@ pub fn map(stage: usize) -> TileMap {
             let n = noise(stage, x, y, 4);
             let fine = noise(stage, x, y, 1);
             let v = match stage {
-                // 海：零星的浪，大小不一的岛，岛边一圈沙，礁石。开头和大怪那块是海。
+                // Sea: waves, islands of many sizes with sandy edges, and reefs. The start and the boss area are sea.
                 0 => {
                     let open = !(12..ROWS - 14).contains(&y);
                     if !open && n > 640 {
@@ -120,7 +121,7 @@ pub fn map(stage: usize) -> TileMap {
                         0
                     }
                 }
-                // 沙漠：沙丘、石头，一条弯弯的路，偶尔一片废墟。
+                // Desert: dunes, rocks, a winding road, and some ruins.
                 1 => {
                     let road = 7 + (((y as f32) / 9.0).sin() * 3.0) as i32;
                     if x == road {
@@ -135,7 +136,7 @@ pub fn map(stage: usize) -> TileMap {
                         0
                     }
                 }
-                // 夜里的云：一团一团，亮的在中间。
+                // Night clouds: in groups, with the bright ones in the middle.
                 2 => {
                     if n > 640 {
                         2
@@ -145,7 +146,7 @@ pub fn map(stage: usize) -> TileMap {
                         0
                     }
                 }
-                // 要塞：甲板铺满，两根管子，通风口和灯排成一行一行。
+                // Fortress: deck everywhere, two pipes, and patterns of vents and lamps.
                 _ => {
                     if x == 2 || x == 12 {
                         4
@@ -166,10 +167,10 @@ pub fn map(stage: usize) -> TileMap {
     m
 }
 
-// 横坐标是画面上的像素（0..240）。地面炮台的横坐标是它的左边。
+// The x position is in screen pixels (0..240). For a ground turret, it is the left edge.
 
 const COAST: &str = "
-# 一开始几队小飞镖，认识一下
+# Some groups of darts first, so that the player learns them
 60 dart 60 4
 160 dart 170 4
 260 dart 110 5

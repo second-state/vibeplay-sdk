@@ -1,24 +1,24 @@
-//! 打包：`<名字>.vp`。就是一个 tar.gz，解开是一个 app 目录：
+//! Pack a game into `<name>.vp`. It is a tar.gz that holds one app directory:
 //!
 //! ```text
 //! app.toml
-//! bin/<名字>.wasm     游戏本身，浏览器版也用它
-//! bin/<名字>.cwasm    给掌机编好的本机码（清单的 command 指着它）
-//! assets/…            封面和别的素材
+//! bin/<name>.wasm     the game itself; the browser version uses it too
+//! bin/<name>.cwasm    the native code built for the handheld (command in the manifest points to it)
+//! assets/…            the cover and other assets
 //! ```
 //!
-//! 推到掌机、拷进 TF 卡的包带 `.cwasm`：掌机装的时候不编，所以在这里编。掌机的系统升级换了 wasmtime，旧包要重新打。
-//! 发到集市的包不带 `.cwasm`：掌机从 `.wasm` 自己编，不用别人编的本机码（QingOS 的 ADR 0039）。
+//! Packages for push and for the TF card contain the `.cwasm`. The handheld does not compile at install, so it is compiled here. If a system update changes wasmtime, pack the game again.
+//! Packages for the Market do not contain the `.cwasm`: the handheld compiles the `.wasm` itself and does not run native code that other people built (QingOS ADR 0039).
 
 use crate::game::Game;
 use crate::pick;
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 
-/// 掌机的目标三元组。
+/// The target triple of the handheld.
 pub const DEVICE_TARGET: &str = "aarch64-unknown-linux-musl";
 
-/// 打一个包，回包的字节和游戏。`target` 是 None 时不带 `.cwasm`（发到集市的包）。
+/// Make a package. Returns its bytes and the game. If `target` is None, there is no `.cwasm` (a package for the Market).
 pub fn pack(dir: &Path, target: Option<&str>) -> Result<(Vec<u8>, Game)> {
     let g = Game::open(dir)?;
     let wasm_path = g.build()?;
@@ -48,7 +48,7 @@ pub fn pack(dir: &Path, target: Option<&str>) -> Result<(Vec<u8>, Game)> {
     Ok((bytes, g))
 }
 
-/// 一个目录下所有的文件，排好序（包每次打出来一样）。没有这个目录是空的。
+/// All files in a directory, sorted (so each package comes out the same). Empty if the directory does not exist.
 fn files(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut out = Vec::new();
     if !dir.is_dir() {
