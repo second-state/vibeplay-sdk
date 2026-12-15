@@ -4,7 +4,7 @@ resolver = "2"
 members = ["vibeplay", "cli", "examples/*", "templates/blank"]
 
 [workspace.package]
-version = "0.4.3"
+version = "0.4.4"
 edition = "2021"
 publish = false
 license = "MIT"
@@ -14,8 +14,8 @@ repository = "https://github.com/second-state/vibeplay-sdk"
 anyhow = "1"
 serde_json = "1"
 # Pin qingos-sdk here, not only in Cargo.lock: a game that uses this SDK does not read our Cargo.lock. Use the commit that QingOS uses.
-qapp = { git = "https://github.com/second-state/qingos-sdk", rev = "6f66714c6c0b24e9e92ffa26c6ddfcc5a766c360" }
-qfull = { git = "https://github.com/second-state/qingos-sdk", rev = "6f66714c6c0b24e9e92ffa26c6ddfcc5a766c360" }
+qapp = { git = "https://github.com/second-state/qingos-sdk", rev = "ac49c14ceccb9891e9c20962f0e2fa3793d67da1" }
+qfull = { git = "https://github.com/second-state/qingos-sdk", rev = "ac49c14ceccb9891e9c20962f0e2fa3793d67da1" }
 
 # To build .wasm directly on the development computer: without compiler optimization, a small game takes more than two seconds.
 [profile.dev.package.cranelift-codegen]

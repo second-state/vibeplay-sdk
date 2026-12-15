@@ -24,9 +24,10 @@ Release when `main` has a change that users need. If the version does not change
 
 1. Make sure that `rev` of `qapp` and `qfull` in `Cargo.toml` is the commit in the `Cargo.lock` of QingOS.
 2. Change `version` in `[workspace.package]` in `Cargo.toml`.
-3. Change the tag in the install command in `README.md`, `README.zh-CN.md` and `skill/SKILL.md`. A test checks this.
-4. Update `Cargo.lock` in a clone where no parent directory has a `.cargo/config.toml` with a `[patch]` for qingos-sdk. A `[patch]` removes the source of qingos-sdk from `Cargo.lock`, and then `--locked` fails for users.
-5. In that clone, run `cargo test --workspace --locked`.
-6. Open the pull request and merge it.
-7. Immediately after the merge, tag the merge commit and push the tag: `git tag -a v<version> -m "v<version>" <commit> && git push origin v<version>`. Until the tag exists, `vibeplay new` and `vibeplay update` fail for this version.
-8. Check the release: run the install command from `README.md`, then `vibeplay new` and `vibeplay pack`.
+3. Update `Cargo.lock` in a clone where no parent directory has a `.cargo/config.toml` with a `[patch]` for qingos-sdk. A `[patch]` removes the source of qingos-sdk from `Cargo.lock`, and then `--locked` fails for users.
+4. In that clone, run `cargo test --workspace --locked`.
+5. Open the pull request. The `Release` workflow runs the tests and builds the programs for all systems. Merge only when it passes.
+6. Immediately after the merge, tag the merge commit and push the tag: `git tag -a v<version> -m "v<version>" <commit> && git push origin v<version>`. Until the tag exists, the games that `vibeplay new` makes from this commit do not build.
+7. The tag starts the `Release` workflow again. It makes the GitHub release with the programs, `SHA256SUMS` and `install.sh`. `vibeplay update` and the install command use the latest release, so users see the new version only when all files are there.
+8. If the workflow fails, run the failed jobs again. If the code is wrong, release a new version. Do not move the tag.
+9. Check the release: run the install command from `README.md`, then `vibeplay new` and `vibeplay pack`.

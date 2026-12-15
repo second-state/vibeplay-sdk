@@ -8,12 +8,13 @@ You write games in Rust and build them to wasm. Write them yourself, or let an a
 See the website for more about the handheld, the [developer docs](https://vibeplay.korekore.ai/docs) and the [game market](https://vibeplay.korekore.ai/market).
 
 You need Rust. If you do not have it, install it from [rustup.rs](https://rustup.rs) first.
+The first command below installs a ready program for macOS or Linux (x86_64 and arm64). On Windows, build it: the `cargo install` command is in the notes of the [latest release](https://github.com/second-state/vibeplay-sdk/releases/latest).
 Run these commands in your own terminal, before you open the agent. Do not ask the agent to run `vibeplay skill install`: it writes to `~/.claude/skills`, and Claude Code does not let an agent change its own configuration, so it stops the command.
 The command line uses the system language: Chinese on a Chinese system, English on all others. Set `VIBEPLAY_LANG=zh` or `VIBEPLAY_LANG=en` to choose.
 After a command, it tells you when a new version is out (it checks at most once a day). Run `vibeplay update` to update, then run `vibeplay skill install` again. Set `VIBEPLAY_NO_UPDATE_CHECK=1` to turn off the check.
 
 ```sh
-cargo install --locked --git https://github.com/second-state/vibeplay-sdk --tag v0.4.3 vibeplay-cli
+curl -fsSL https://github.com/second-state/vibeplay-sdk/releases/latest/download/install.sh | sh
 rustup target add wasm32-unknown-unknown
 vibeplay doctor               # checks what is missing and prints the command to fix it
 vibeplay skill install        # gives Claude Code and Codex the instructions; other agents run `vibeplay skill`

@@ -16,7 +16,7 @@ vibeplay doctor          # check what is missing, and get the command that insta
 ```
 
 If there is no Rust (the `cargo` command), install rustup first: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh` (on Windows, see https://rustup.rs).
-If there is no vibeplay command, install it: `cargo install --locked --git https://github.com/second-state/vibeplay-sdk --tag v0.4.3 vibeplay-cli`.
+If there is no vibeplay command, install it: `curl -fsSL https://github.com/second-state/vibeplay-sdk/releases/latest/download/install.sh | sh`. On Windows, use the `cargo install` command in the notes of the latest release: https://github.com/second-state/vibeplay-sdk/releases/latest.
 You also need the wasm32 target: `rustup target add wasm32-unknown-unknown`.
 
 ## Ask first: the language of the text in the game

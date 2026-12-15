@@ -1,7 +1,7 @@
 //! New versions: after a command, print one line about it (checks once a day at most). `vibeplay update` reinstalls for the user.
 //!
-//! The latest version is the one in Cargo.toml on main. Its tag is `v<version>`, and the update installs that tag.
-//! The check gets only that file. It sends nothing about this computer or this person. The result is in ~/.config/vibeplay/update.json.
+//! The latest version is the latest GitHub release. `vibeplay update` runs the install.sh of that release.
+//! The check gets only the address of the release. It sends nothing about this computer or this person. The result is in ~/.config/vibeplay/update.json.
 //! VIBEPLAY_NO_UPDATE_CHECK=1 turns the check off. In CI (when the CI environment variable is set), there is no check.
 
 use crate::pick;
@@ -10,7 +10,8 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const REPO: &str = "https://github.com/second-state/vibeplay-sdk";
-const CARGO_TOML: &str = "https://raw.githubusercontent.com/second-state/vibeplay-sdk/main/Cargo.toml";
+/// install.sh exits with this code when the release has no program that works on this computer.
+const NO_PROGRAM: i32 = 3;
 /// The time between two checks.
 const EVERY: u64 = 24 * 3600;
 
@@ -24,10 +25,9 @@ fn install_args(version: &str) -> Vec<String> {
     ["install", "--locked", "--git", REPO, "--tag", &format!("v{version}"), "vibeplay-cli", "--force"].map(String::from).to_vec()
 }
 
-/// Read version in `[workspace.package]` from Cargo.toml.
-fn version_in(cargo_toml: &str) -> Option<String> {
-    let v: toml::Value = toml::from_str(cargo_toml).ok()?;
-    Some(v.get("workspace")?.get("package")?.get("version")?.as_str()?.to_string())
+/// Read the version from the address of a release: `.../releases/tag/v<version>`.
+fn version_in(url: &str) -> Option<String> {
+    Some(url.split_once("/releases/tag/v")?.1.to_string())
 }
 
 /// Compare `major.minor.patch`. A part that is not a number counts as 0. Is `a` newer than `b`?
@@ -42,11 +42,34 @@ fn newer(a: &str, b: &str) -> bool {
     n(a) > n(b)
 }
 
-/// Get the version on main. Give up after `secs` seconds.
+fn agent(secs: u64) -> ureq::Agent {
+    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(secs))).build().into()
+}
+
+/// Get the version of the latest release. Give up after `secs` seconds. `/releases/latest` redirects to the address of the release.
 fn latest(secs: u64) -> Result<String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(secs))).build().into();
-    let body = agent.get(CARGO_TOML).call()?.body_mut().read_to_string()?;
-    version_in(&body).context("Cargo.toml has no [workspace.package] version")
+    let page = agent(secs).head(format!("{REPO}/releases/latest")).config().max_redirects(0).build().call()?;
+    let url = page.headers().get("location").and_then(|v| v.to_str().ok()).context("no redirect to a release")?;
+    version_in(url).with_context(|| format!("no version in {url}"))
+}
+
+/// Run the install.sh of release `version`. It replaces this program. Returns false if the release has no program that works on this computer.
+fn install_release(version: &str) -> Result<bool> {
+    if cfg!(windows) {
+        return Ok(false);
+    }
+    let script = agent(30).get(format!("{REPO}/releases/download/v{version}/install.sh")).call()?.body_mut().read_to_string()?;
+    let exe = std::env::current_exe()?.canonicalize()?;
+    let status = std::process::Command::new("sh")
+        .args(["-c", &script])
+        .env("VIBEPLAY_VERSION", version)
+        .env("VIBEPLAY_INSTALL_DIR", exe.parent().context("no directory")?)
+        .status()?;
+    match status.code() {
+        Some(0) => Ok(true),
+        Some(NO_PROGRAM) => Ok(false),
+        _ => bail!("install.sh: {status}"),
+    }
 }
 
 fn cache() -> Option<PathBuf> {
@@ -87,23 +110,23 @@ pub fn hint() {
     }
 }
 
-/// `vibeplay update`: if main has a newer version than this computer, install the tag of that version with `cargo install`.
+/// `vibeplay update`: if there is a newer release, install its program. If it has no program for this computer, build it with `cargo install`.
 pub fn run() -> Result<()> {
     let l = latest(15).map_err(|e| anyhow!("{}", pick(format!("查不了最新的版本：{e:#}"), format!("Cannot check the latest version: {e:#}"))))?;
     if !newer(&l, current()) {
         println!("{}", pick(format!("已经是最新的：{}", current()), format!("Already up to date: {}", current())));
         return Ok(());
     }
-    let args = install_args(&l);
-    let line = format!("cargo {}", args.join(" "));
-    println!("{}", pick(format!("升级 {} → {l}：{line}", current()), format!("Updating {} → {l}: {line}", current())));
-    let ok = std::process::Command::new("cargo")
-        .args(&args)
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
-    if !ok {
-        bail!(pick(format!("没装上。自己在终端里跑：{line}"), format!("The update failed. Run this in your terminal: {line}")));
+    println!("{}", pick(format!("升级 {} → {l}", current()), format!("Updating {} → {l}", current())));
+    let done = install_release(&l).map_err(|e| anyhow!("{}", pick(format!("没装上：{e:#}"), format!("The update failed: {e:#}"))))?;
+    if !done {
+        let args = install_args(&l);
+        let line = format!("cargo {}", args.join(" "));
+        println!("{}", pick(format!("没有这台电脑能用的现成程序，自己编：{line}"), format!("There is no ready program for this computer. Building it: {line}")));
+        let ok = std::process::Command::new("cargo").args(&args).status().map(|s| s.success()).unwrap_or(false);
+        if !ok {
+            bail!(pick(format!("没装上。自己在终端里跑：{line}"), format!("The update failed. Run this in your terminal: {line}")));
+        }
     }
     // Drop the saved result: the next command checks again.
     if let Some(p) = cache() {
@@ -134,18 +157,17 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_workspace_version() {
-        assert_eq!(version_in(include_str!("../../Cargo.toml")).as_deref(), Some(current()));
-        assert_eq!(version_in("[package]\nversion = \"1.0.0\"\n"), None);
+    fn reads_the_version_from_the_release_address() {
+        assert_eq!(version_in("https://github.com/second-state/vibeplay-sdk/releases/tag/v0.4.4").as_deref(), Some("0.4.4"));
+        assert_eq!(version_in("https://github.com/second-state/vibeplay-sdk/releases"), None, "there is no release");
     }
 
-    /// The install command in the documents must name the tag of this version.
+    /// install.sh and this file must agree on the exit code and on the cargo command.
     #[test]
-    fn documents_install_this_version() {
-        let args = install_args(current());
-        let line = format!("cargo {}", args[..args.len() - 1].join(" ")); // without --force
-        for (name, text) in [("README.md", include_str!("../../README.md")), ("README.zh-CN.md", include_str!("../../README.zh-CN.md")), ("SKILL.md", include_str!("../../skill/SKILL.md"))] {
-            assert!(text.contains(&line), "{name} must have: {line}");
-        }
+    fn agrees_with_install_sh() {
+        let script = include_str!("../../install.sh");
+        assert!(script.contains(&format!("Exit code {NO_PROGRAM}:")));
+        assert!(script.contains(&format!("\" {NO_PROGRAM} ;;")));
+        assert!(script.contains(&format!("cargo {}", install_args("$version").join(" ").replace(REPO, "$REPO"))));
     }
 }
