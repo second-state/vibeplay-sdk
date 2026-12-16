@@ -1,0 +1,88 @@
+# A tag v<version> makes a GitHub release with the programs that install.sh downloads.
+# A pull request that can break the release does the same tests and builds, but makes no release. A tag never moves, so find the problems before the tag.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [".github/workflows/release.yml", "install.sh", "Cargo.toml", "Cargo.lock"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag must be the version in Cargo.toml
+        if: github.ref_type == 'tag'
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo test --workspace --locked
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          # The oldest Ubuntu that GitHub has: the program needs the glibc of this system or a newer one.
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked -p vibeplay-cli --target ${{ matrix.target }}
+      - name: Pack
+        run: |
+          mkdir out
+          cp "target/${{ matrix.target }}/release/vibeplay" LICENSE out/
+          tar -czf "vibeplay-${{ matrix.target }}.tar.gz" -C out vibeplay LICENSE
+      # macOS on arm64 runs the x86_64 program with Rosetta.
+      - run: out/vibeplay --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vibeplay-${{ matrix.target }}
+          path: vibeplay-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      # gh uploads the files to a draft and then publishes it. So the latest release always has all its files.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp install.sh dist/
+          cd dist
+          sha256sum vibeplay-*.tar.gz > SHA256SUMS
+          cat > ../notes.md <<NOTES
+          macOS and Linux:
+
+              curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/latest/download/install.sh | sh
+
+          Windows and other systems (this builds it on your computer):
+
+              cargo install --locked --git https://github.com/$GITHUB_REPOSITORY --tag $GITHUB_REF_NAME vibeplay-cli --force
+          NOTES
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file ../notes.md --generate-notes ./*

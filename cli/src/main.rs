@@ -42,7 +42,7 @@ const USAGE_ZH: &str = "vibeplay：做掌机游戏（240×160、256 色、每秒
   vibeplay unpublish <名字> [--version x.y.z]
                                         从集市下架。已经装了的掌机照常用
   vibeplay skill [install [--to 目录]]   印出给 agent 的说明；install 装进 Claude Code 和 Codex
-  vibeplay update                       升级命令行：main 上有新版就重装（cargo install）
+  vibeplay update                       升级命令行：有新版就从 GitHub Release 下载装上
 
 集市的命令都能加 --market <地址>（本机试的时候指 wrangler dev），也能设环境变量 VIBEPLAY_MARKET。
 --lang 是游戏看到的系统语言：en（默认）或 zh。掌机默认英文，人在设置里换。
@@ -81,7 +81,7 @@ const USAGE_EN: &str = "vibeplay: make games for the handheld (240×160, 256 col
   vibeplay unpublish <name> [--version x.y.z]
                                         Remove from the Market. Handhelds that have it can still use it
   vibeplay skill [install [--to dir]]   Print the instructions for agents. install puts them into Claude Code and Codex
-  vibeplay update                       Update the command line: reinstall it (cargo install) when main has a new version
+  vibeplay update                       Update the command line: install the latest GitHub release
 
 All Market commands accept --market <address> (for a local test, give the wrangler dev address). You can also set the VIBEPLAY_MARKET environment variable.
 --lang is the system language that the game sees: en (default) or zh. The handheld is English by default; people change it in Settings.

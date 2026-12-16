@@ -8,12 +8,13 @@
 掌机介绍、[开发文档](https://vibeplay.korekore.ai/docs)和[游戏集市](https://vibeplay.korekore.ai/market)都在网站上（网站有英文和日文）。
 
 要先有 Rust。没有就先到 [rustup.rs](https://rustup.rs) 装。
+下面第一条装现成的程序，macOS 和 Linux 能用（x86_64、arm64）。Windows 要自己编：`cargo install` 的命令在[最新的 Release](https://github.com/second-state/vibeplay-sdk/releases/latest) 说明里。
 下面这几条在你自己的终端里跑，在打开 agent 之前。别让 agent 跑 `vibeplay skill install`：它要往 `~/.claude/skills` 里写，Claude Code 不让 agent 改它自己的配置，会拦下。
 命令行的字跟着系统语言：系统是中文说中文，别的说英文。设 `VIBEPLAY_LANG=zh` 或 `en` 可以指定。
 命令跑完，有新版会提示一句（一天最多查一次）。跑 `vibeplay update` 升级，再跑一次 `vibeplay skill install`。设 `VIBEPLAY_NO_UPDATE_CHECK=1` 不查。
 
 ```sh
-cargo install --locked --git https://github.com/second-state/vibeplay-sdk --tag v0.4.3 vibeplay-cli
+curl -fsSL https://github.com/second-state/vibeplay-sdk/releases/latest/download/install.sh | sh
 rustup target add wasm32-unknown-unknown
 vibeplay doctor               # 查缺什么，给出补上的命令
 vibeplay skill install        # 给 Claude Code、Codex 装上说明；别的 agent 让它跑 vibeplay skill
